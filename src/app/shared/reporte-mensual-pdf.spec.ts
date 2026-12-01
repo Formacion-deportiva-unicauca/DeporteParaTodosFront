@@ -1,7 +1,9 @@
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { FiltrosReporte, FilaReporteDTO, ReporteMensualDTO } from '../Models/DTOs/reporte-mensual-dto';
-import { CONFIG_INSTITUCIONAL, ConfiguracionInstitucional } from './reporte-institucional.config';
+import {
+  ALTO_LOGO_MM, ANCHO_MAX_LOGO_MM, CONFIG_INSTITUCIONAL, ConfiguracionInstitucional, ImagenInstitucional,
+} from './reporte-institucional.config';
 import { COLOR_GENERO, COLOR_VINCULO } from './reporte-mensual-colores';
 import { contenidoExportable } from './reporte-mensual-exportar.util';
 import { construirPdf, textoSeguro } from './reporte-mensual-pdf';
@@ -124,6 +126,96 @@ describe('PDF institucional del reporte mensual', () => {
     expect(pagina(crear(), 1)).toContain(operador);
     const sinDocente = reporte(NOMBRES, { porVinculo: [{ vinculo: 'Estudiante', inscritos: 1, atenciones: 1 }] });
     expect(pagina(crear(sinDocente), 1)).not.toContain(operador);
+  });
+
+  describe('logo del cabezote', () => {
+    /** Rectángulo gris de prueba (no es el logo de la Universidad). */
+    const gris = (ancho: number, alto: number): ImagenInstitucional => {
+      const lienzo = document.createElement('canvas');
+      lienzo.width = ancho;
+      lienzo.height = alto;
+      const trazo = lienzo.getContext('2d')!;
+      trazo.fillStyle = '#9a9a9a';
+      trazo.fillRect(0, 0, ancho, alto);
+      return { dataUrl: lienzo.toDataURL('image/png'), proporcion: ancho / alto };
+    };
+    const conLogo = (logo: ImagenInstitucional | null, r = reporte(NOMBRES)): jsPDF => construirPdf(jsPDF, autoTable,
+      contenidoExportable(r, filtrosVacios('2026-11'), { generado: '30/11/2026, 10:33 p. m.', usuario: 'Íñigo Muñoz', medida: 'atenciones' }),
+      CONFIG_INSTITUCIONAL, logo);
+    const PT = 72 / 25.4;
+    /** Medidas en mm de las imágenes dibujadas en una página (matriz "ancho 0 0 alto x y cm"). */
+    const imagenes = (doc: jsPDF, n: number): { ancho: number; alto: number; arriba: number }[] =>
+      [...pagina(doc, n).matchAll(/([\d.]+) 0 0 ([\d.]+) [\d.]+ ([\d.]+) cm/g)].map(m => ({
+        ancho: Number(m[1]) / PT, alto: Number(m[2]) / PT, arriba: 215.9 - (Number(m[3]) + Number(m[2])) / PT,
+      }));
+
+    it('con imagen: va en cada página, a 20 mm de alto, sin deformarse, y siguen siendo 2 páginas', () => {
+      const doc = conLogo(gris(400, 100));
+      expect(doc.getNumberOfPages()).toBe(2);
+      expect(todas(doc)).not.toContain('[Escudo vectorial]');
+      for (const n of [1, 2]) {
+        const [img, ...otras] = imagenes(doc, n);
+        expect(otras.length).toBe(0);
+        expect(img.alto).toBeCloseTo(ALTO_LOGO_MM, 1);
+        expect(img.ancho).toBeCloseTo(ANCHO_MAX_LOGO_MM, 1);
+        expect(img.arriba).toBeGreaterThan(10);
+        expect(img.arriba + img.alto).toBeLessThan(10 + ALTO_LOGO_MM + 3);
+      }
+      // La imagen se guarda una sola vez en el archivo, no una por página.
+      expect(doc.output().split('/Subtype /Image').length - 1).toBeLessThanOrEqual(2);
+    });
+
+    it('respeta la proporción de un logo cuadrado y de uno más apaisado que el máximo', () => {
+      const [cuadrado] = imagenes(conLogo(gris(100, 100)), 1);
+      expect(cuadrado.alto).toBeCloseTo(ALTO_LOGO_MM, 1);
+      expect(cuadrado.ancho).toBeCloseTo(ALTO_LOGO_MM, 1);
+      const [apaisado] = imagenes(conLogo(gris(800, 100)), 1);
+      expect(apaisado.ancho).toBeCloseTo(ANCHO_MAX_LOGO_MM, 1);
+      expect(apaisado.alto).toBeCloseTo(ANCHO_MAX_LOGO_MM / 8, 1);
+    });
+
+    it('el nombre del documento se parte en el guion, sin dejar una palabra suelta', () => {
+      expect(pagina(conLogo(null), 1)).toContain('(Deporte para Todos)');
+    });
+
+    it('sin imagen: espacio reservado en cada página y 2 páginas', () => {
+      const doc = conLogo(null);
+      expect(doc.getNumberOfPages()).toBe(2);
+      for (const n of [1, 2]) {
+        expect(pagina(doc, n)).toContain('[Escudo vectorial]');
+        expect(imagenes(doc, n).length).toBe(0);
+      }
+    });
+
+    it('con imagen inválida: no falla, deja el espacio reservado y 2 páginas', () => {
+      const invalidas: ImagenInstitucional[] = [
+        { dataUrl: 'data:image/png;base64,bm8gc295IHVuIHBuZw==', proporcion: 4 },
+        { ...gris(400, 100), proporcion: 0 },
+        { ...gris(400, 100), proporcion: Number.NaN },
+      ];
+      for (const invalida of invalidas) {
+        const doc = conLogo(invalida);
+        expect(doc.getNumberOfPages()).toBe(2);
+        expect(pagina(doc, 1)).toContain('[Escudo vectorial]');
+        expect(pagina(doc, 2)).toContain('[Escudo vectorial]');
+        expect(imagenes(doc, 1).length).toBe(0);
+      }
+    });
+
+    it('con páginas de continuación el contenido empieza siempre debajo del cabezote', () => {
+      const doc = conLogo(gris(400, 100), reporte(Array.from({ length: 45 }, (_, i) => `Curso número ${i + 1}`)));
+      const total = doc.getNumberOfPages();
+      const finCabezote = 10 + ALTO_LOGO_MM + 3;
+      for (let n = 1; n <= total; n++) {
+        expect(imagenes(doc, n).length).withContext(`página ${n}`).toBe(1);
+        // Rectángulos del cuerpo ("x y ancho alto re", con y desde abajo): salvo el marco del cabezote (y = 10), todos empiezan
+        // debajo de la marca (cabezote + 2 mm + 5,6 mm).
+        const bordes = [...pagina(doc, n).matchAll(/[\d.]+ ([\d.]+) [\d.]+ -?[\d.]+ re/g)].map(m => 215.9 - Number(m[1]) / PT);
+        const cuerpo = bordes.filter(y => Math.abs(y - 10) > 0.1);
+        expect(cuerpo.length).withContext(`página ${n}`).toBeGreaterThan(0);
+        expect(Math.min(...cuerpo)).withContext(`página ${n}`).toBeGreaterThan(finCabezote + 7.6);
+      }
+    });
   });
 
   it('textoSeguro conserva tildes, ñ y comillas, normaliza espacios especiales y sustituye lo que la fuente no tiene', () => {
