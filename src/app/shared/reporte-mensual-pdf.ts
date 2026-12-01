@@ -1,6 +1,6 @@
 import type { jsPDF } from 'jspdf';
 import type autoTableTipo from 'jspdf-autotable';
-import { ConfiguracionInstitucional, ImagenInstitucional } from './reporte-institucional.config';
+import { ALTO_LOGO_MM, ANCHO_MAX_LOGO_MM, ConfiguracionInstitucional, ImagenInstitucional } from './reporte-institucional.config';
 import { AZUL_INSTITUCIONAL, COLOR_GENERO, ROJO_INSTITUCIONAL, colorDeVinculo } from './reporte-mensual-colores';
 import { ContenidoExportable } from './reporte-mensual-exportar.util';
 
@@ -10,8 +10,12 @@ import { ContenidoExportable } from './reporte-mensual-exportar.util';
  */
 export const PAGINA = { ancho: 279.4, alto: 215.9, margen: 10 };
 const ANCHO_UTIL = PAGINA.ancho - 2 * PAGINA.margen;
+/** Aire entre el logo y el borde de su celda. */
+const AIRE_LOGO = { x: 1, y: 1.5 };
+const CABEZOTE = { arriba: PAGINA.margen, alto: ALTO_LOGO_MM + 2 * AIRE_LOGO.y, logo: ANCHO_MAX_LOGO_MM + 2 * AIRE_LOGO.x, control: 66 };
+const MARCA_Y = CABEZOTE.arriba + CABEZOTE.alto + 2;
 /** Primer renglón libre bajo el cabezote y la marca, y último antes del pie. */
-const INICIO = 39;
+const INICIO = MARCA_Y + 9;
 const LIMITE = 200;
 const GRIS = '#5b5b6b';
 const BORDE = '#d6d6e0';
@@ -29,6 +33,7 @@ const pendiente = (valor: string): boolean => valor.startsWith('[');
 
 export function construirPdf(
   Pdf: typeof jsPDF, autoTable: typeof autoTableTipo, c: ContenidoExportable, config: ConfiguracionInstitucional,
+  logo: ImagenInstitucional | null = null,
 ): jsPDF {
   const doc = new Pdf({ orientation: 'landscape', unit: 'mm', format: 'letter' });
   doc.setProperties({ title: textoSeguro(`${config.nombreDocumento} – ${c.periodo}`), author: textoSeguro(config.institucion) });
@@ -51,10 +56,18 @@ export function construirPdf(
     doc.setFillColor(color);
     doc.rect(x, y, ancho, alto, 'F');
   };
-  const imagen = (img: ImagenInstitucional, x: number, y: number, anchoMax: number, altoMax: number): void => {
+  /** Centra la imagen en el espacio dado respetando su proporción. Devuelve false (sin dibujar) si no se puede usar. */
+  const imagen = (img: ImagenInstitucional, x: number, y: number, anchoMax: number, altoMax: number, alias: string): boolean => {
+    if (!(img.proporcion > 0 && Number.isFinite(img.proporcion))) return false;
     const ancho = Math.min(anchoMax, altoMax * img.proporcion);
     const alto = ancho / img.proporcion;
-    doc.addImage(img.dataUrl, 'PNG', x + (anchoMax - ancho) / 2, y + (altoMax - alto) / 2, ancho, alto);
+    try {
+      // El alias guarda la imagen una sola vez aunque se repita en cada página; 'FAST' la comprime.
+      doc.addImage(img.dataUrl, 'PNG', x + (anchoMax - ancho) / 2, y + (altoMax - alto) / 2, ancho, alto, alias, 'FAST');
+      return true;
+    } catch {
+      return false;
+    }
   };
   /** "Rótulo: valor" con el rótulo en negrita; devuelve el ancho ocupado. */
   const par = (rotulo: string, valor: string, x: number, y: number, colorRotulo = TEXTO, colorValor = TEXTO): number => {
@@ -284,42 +297,61 @@ export function construirPdf(
   return doc;
 
   function cabezote(pagina: number, paginas: number): void {
-    const arriba = 10;
-    const alto = 18;
-    const logo = 22;
-    const control = 66;
-    const x1 = PAGINA.margen + logo;
+    const { arriba, alto, control } = CABEZOTE;
+    const x1 = PAGINA.margen + CABEZOTE.logo;
     const x2 = PAGINA.margen + ANCHO_UTIL - control;
     doc.setDrawColor(TEXTO);
     doc.setLineWidth(0.35);
     doc.rect(PAGINA.margen, arriba, ANCHO_UTIL, alto, 'S');
     doc.line(x1, arriba, x1, arriba + alto);
     doc.line(x2, arriba, x2, arriba + alto);
-    doc.line(x2, arriba + 6, x2 + control, arriba + 6);
-    doc.line(x2, arriba + 12, x2 + control, arriba + 12);
+    const fila = alto / 3;
+    doc.line(x2, arriba + fila, x2 + control, arriba + fila);
+    doc.line(x2, arriba + 2 * fila, x2 + control, arriba + 2 * fila);
 
-    if (config.escudo) {
-      imagen(config.escudo, PAGINA.margen + 1, arriba + 1, logo - 2, alto - 2);
-    } else {
+    const hayLogo = !!logo && imagen(logo, PAGINA.margen + AIRE_LOGO.x, arriba + AIRE_LOGO.y, ANCHO_MAX_LOGO_MM, ALTO_LOGO_MM, 'logo');
+    if (!hayLogo) {
       doc.setDrawColor(GRIS);
       doc.setLineDashPattern([1, 1], 0);
-      doc.rect(PAGINA.margen + 2, arriba + 1.5, logo - 4, alto - 3, 'S');
+      doc.rect(PAGINA.margen + 2, arriba + AIRE_LOGO.y, CABEZOTE.logo - 4, ALTO_LOGO_MM, 'S');
       doc.setLineDashPattern([], 0);
       letra(8, false, GRIS);
-      escribir(['[Escudo', 'vectorial]'], PAGINA.margen + logo / 2, arriba + 8, { align: 'center' });
+      escribir('[Escudo vectorial]', PAGINA.margen + CABEZOTE.logo / 2, arriba + alto / 2 + 1, { align: 'center' });
     }
 
+    // Institución, proceso y documento, uno debajo de otro; un texto largo continúa en el renglón siguiente.
     const ancho = x2 - x1 - 6;
     letra(10);
-    escribir(`${config.institucion} ·`, x1 + 3, arriba + 6);
-    par('Proceso:', config.proceso, x1 + 3 + doc.getTextWidth(textoSeguro(`${config.institucion} · `)), arriba + 6, AZUL_INSTITUCIONAL);
-    par('Documento:', partir(config.nombreDocumento, ancho - 24)[0], x1 + 3, arriba + 12, AZUL_INSTITUCIONAL);
+    const renglones: { rotulo: string; texto: string }[] = [{ rotulo: '', texto: config.institucion }];
+    ([['Proceso:', config.proceso], ['Documento:', config.nombreDocumento]] as [string, string][]).forEach(([rotulo, valor]) => {
+      letra(10, true);
+      const sangria = doc.getTextWidth(`${rotulo} `);
+      letra(10);
+      // Si no cabe en un renglón, se parte primero en el guion ("… participación – / Deporte para Todos").
+      const guion = doc.getTextWidth(textoSeguro(valor)) > ancho - sangria ? valor.indexOf(' – ') : -1;
+      const trozos = guion < 0 ? [valor] : [valor.slice(0, guion + 2), valor.slice(guion + 3)];
+      const [primera, ...resto] = partir(trozos[0], ancho - sangria);
+      renglones.push({ rotulo, texto: primera });
+      [resto.join(' '), ...trozos.slice(1)].filter(Boolean)
+        .forEach(trozo => partir(trozo, ancho).forEach(texto => renglones.push({ rotulo: '', texto })));
+    });
+    let ry = arriba + alto / 2 - ((renglones.length - 1) * 4.4) / 2 + 1.2;
+    renglones.forEach(({ rotulo, texto }) => {
+      if (rotulo) {
+        par(rotulo, texto, x1 + 3, ry, AZUL_INSTITUCIONAL);
+      } else {
+        letra(10);
+        escribir(texto, x1 + 3, ry);
+      }
+      ry += 4.4;
+    });
 
     const color = (valor: string): string => (pendiente(valor) ? ROJO_INSTITUCIONAL : TEXTO);
-    par('Código:', config.codigo, x2 + 2, arriba + 4.3, TEXTO, color(config.codigo));
-    const usado = par('Versión:', config.version, x2 + 2, arriba + 10.3, TEXTO, color(config.version));
-    par('· Fecha:', config.fechaAprobacion, x2 + 2 + usado + 1.5, arriba + 10.3, TEXTO, color(config.fechaAprobacion));
-    par('Página:', `${pagina} de ${paginas}`, x2 + 2, arriba + 16.3);
+    const base = (n: number): number => arriba + n * fila + fila / 2 + 1.3;
+    par('Código:', config.codigo, x2 + 2, base(0), TEXTO, color(config.codigo));
+    const usado = par('Versión:', config.version, x2 + 2, base(1), TEXTO, color(config.version));
+    par('· Fecha:', config.fechaAprobacion, x2 + 2 + usado + 1.5, base(1), TEXTO, color(config.fechaAprobacion));
+    par('Página:', `${pagina} de ${paginas}`, x2 + 2, base(2));
 
     if (config.marcaPropuesta.visible) {
       letra(9, true, ROJO_INSTITUCIONAL);
@@ -328,8 +360,8 @@ export function construirPdf(
       const mx = PAGINA.margen + ANCHO_UTIL - anchoMarca;
       doc.setDrawColor(ROJO_INSTITUCIONAL);
       doc.setLineWidth(0.4);
-      doc.roundedRect(mx, 30, anchoMarca, 5.6, 2.8, 2.8, 'S');
-      escribir(marca, mx + anchoMarca / 2, 33.9, { align: 'center' });
+      doc.roundedRect(mx, MARCA_Y, anchoMarca, 5.6, 2.8, 2.8, 'S');
+      escribir(marca, mx + anchoMarca / 2, MARCA_Y + 3.9, { align: 'center' });
     }
   }
 
@@ -343,7 +375,7 @@ export function construirPdf(
     letra(8, false, GRIS);
     const linea = partir(partes.join('  ·  '), ANCHO_UTIL - 62).slice(0, 2);
     escribir(linea, PAGINA.margen, base);
-    if (logosIcontec) imagen(logosIcontec, PAGINA.margen + ANCHO_UTIL - 58, base - 4, 30, 8);
+    if (logosIcontec) imagen(logosIcontec, PAGINA.margen + ANCHO_UTIL - 58, base - 4, 30, 8, 'icontec');
     letra(8, false, GRIS);
     escribir(`Página ${pagina} de ${paginas}`, PAGINA.margen + ANCHO_UTIL, base, { align: 'right' });
   }

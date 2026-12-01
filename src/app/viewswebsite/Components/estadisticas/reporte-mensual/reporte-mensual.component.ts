@@ -18,6 +18,7 @@ import {
 } from 'src/app/shared/reporte-mensual.util';
 import { contenidoExportable } from 'src/app/shared/reporte-mensual-exportar.util';
 import { construirPdf } from 'src/app/shared/reporte-mensual-pdf';
+import { cargarImagenPng } from 'src/app/shared/reporte-mensual-logo';
 import { CONFIG_INSTITUCIONAL } from 'src/app/shared/reporte-institucional.config';
 import { COLOR_GENERO, colorDeVinculo } from 'src/app/shared/reporte-mensual-colores';
 import { AuthService } from 'src/app/services/auth.service';
@@ -200,13 +201,15 @@ export class ReporteMensualComponent implements OnInit, OnDestroy {
     if (!this.reporte || this.estado !== 'listo' || this.exportando) return;
     this.exportando = true;
     try {
+      const { mes } = this.aplicados;
       const claims = this.auth.getProfile() as { name?: string } | null;
       const contenido = contenidoExportable(this.reporte, this.aplicados,
         { generado: fechaDeGeneracion(), usuario: claims?.name ?? '', medida: this.medida });
       const { default: jsPDF } = await import('jspdf');
       const { default: autoTable } = await import('jspdf-autotable');
-      const doc = construirPdf(jsPDF, autoTable, contenido, CONFIG_INSTITUCIONAL);
-      doc.save(`reporte-mensual-${this.aplicados.mes}.pdf`);
+      const logo = await cargarImagenPng(CONFIG_INSTITUCIONAL.logoRuta);
+      const doc = construirPdf(jsPDF, autoTable, contenido, CONFIG_INSTITUCIONAL, logo);
+      doc.save(`reporte-mensual-${mes}.pdf`);
     } catch {
       this.notificaciones.error('No se pudo exportar el PDF', 'Intente de nuevo.');
     } finally {

@@ -15,6 +15,11 @@ export interface ImagenInstitucional {
   proporcion: number;
 }
 
+/** Alto del logo del cabezote en el papel (mm). El cabezote y el inicio del contenido se calculan a partir de él. */
+export const ALTO_LOGO_MM = 20;
+/** Ancho máximo del logo (mm). Un logo más apaisado que ANCHO_MAX_LOGO_MM / ALTO_LOGO_MM se reduce sin deformarse. */
+export const ANCHO_MAX_LOGO_MM = 80;
+
 export interface ConfiguracionInstitucional {
   institucion: string;
   proceso: string;
@@ -24,8 +29,11 @@ export interface ConfiguracionInstitucional {
   codigo: string;
   version: string;
   fechaAprobacion: string;
-  /** null mientras no llegue el archivo oficial: se dibuja un espacio reservado. */
-  escudo: ImagenInstitucional | null;
+  /**
+   * PNG (con transparencia) del logo horizontal oficial, dentro de src/assets. Si es null, no existe o no se puede leer,
+   * el cabezote muestra el espacio reservado "[Escudo vectorial]".
+   */
+  logoRuta: string | null;
   firmas: FirmaReporte[];
   pie: {
     acreditacion: string;
@@ -48,7 +56,7 @@ export const CONFIG_INSTITUCIONAL: ConfiguracionInstitucional = {
   codigo: '[PA-GU-7-FOR-__]',
   version: '[__]',
   fechaAprobacion: '[dd-mm-aaaa]',
-  escudo: null,
+  logoRuta: 'assets/imagesSystem/logo-reporte.png',
   firmas: [
     { rotulo: 'Elaboración', nombre: '[Nombre y cargo]' },
     { rotulo: 'Revisión', nombre: '[Nombre y cargo]' },
