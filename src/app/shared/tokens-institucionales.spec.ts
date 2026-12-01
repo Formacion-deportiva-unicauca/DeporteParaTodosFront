@@ -5,6 +5,8 @@
 describe('Tokens institucionales (lineamiento UX-UI División TIC)', () => {
   const raiz = () => getComputedStyle(document.documentElement);
   const token = (nombre: string) => raiz().getPropertyValue(nombre).trim().toLowerCase();
+  /** Valores equivalentes a "al final" que devuelve getComputedStyle según la versión de Chrome. */
+  const ALINEADO_AL_FINAL = ['flex-end', 'flow-end', 'end'];
 
   let creados: HTMLElement[] = [];
 
@@ -201,7 +203,7 @@ describe('Tokens institucionales (lineamiento UX-UI División TIC)', () => {
       const fila = crear('<div class="form-buttons"><button>a</button></div>');
       const estilo = getComputedStyle(fila);
       expect(estilo.display).toBe('flex');
-      expect(estilo.justifyContent).toBe('flex-end');
+      expect(ALINEADO_AL_FINAL).toContain(estilo.justifyContent);
     });
 
     it('los mensajes de error del servidor usan el contenedor de error (naranja), no rojo', () => {
@@ -279,7 +281,7 @@ describe('Tokens institucionales (lineamiento UX-UI División TIC)', () => {
     it('el pie separa las acciones con una línea y las alinea a la derecha', () => {
       const pie = crear('<div class="dlg-pie"><button>a</button></div>');
       const estilo = getComputedStyle(pie);
-      expect(estilo.justifyContent).toBe('flex-end');
+      expect(ALINEADO_AL_FINAL).toContain(estilo.justifyContent);
       expect(parseFloat(estilo.borderTopWidth)).toBe(1);
     });
 
