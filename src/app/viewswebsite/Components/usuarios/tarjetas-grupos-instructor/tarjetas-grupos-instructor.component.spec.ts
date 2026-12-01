@@ -132,6 +132,60 @@ describe('TarjetasGruposInstructorComponent', () => {
     expect(q('ul.rejilla').getAttribute('aria-label')).toBe('Grupos a cargo');
   });
 
+  describe('los tres estados de la tarjeta de hoy', () => {
+    const deHoy = (over: Partial<MiGrupoInstructorDTO> = {}): MiGrupoInstructorDTO =>
+      grupo({ horarios: [horario(2, 'Miércoles', '18:00:00', '20:00:00')], ...over });
+    const registrada = (over: Partial<MiGrupoInstructorDTO> = {}): MiGrupoInstructorDTO =>
+      deHoy({ fechaAsistenciaHoy: '2026-11-04', ...over });
+
+    it('sin asistencia: "Hoy · horario" y "Registrar asistencia de hoy"', () => {
+      poner([deHoy({ fechaAsistenciaHoy: null })]);
+      expect(q('.insignia-hoy').textContent).toContain('Hoy · 6:00 p. m.');
+      expect(q('.btn-grupo').textContent).toContain('Registrar asistencia de hoy');
+      expect(el().querySelector('.insignia-registrada')).toBeNull();
+    });
+
+    it('con asistencia registrada: lo dice, no invita a registrarla otra vez y el botón es "Ver grupo"', () => {
+      poner([registrada()]);
+      expect(el().querySelector('.insignia-registrada')?.textContent).toContain('Asistencia registrada hoy');
+      expect(el().querySelector('.insignia-registrada')?.getAttribute('role')).toBe('status');
+      expect(el().querySelector('.insignia-hoy')).toBeNull();
+      expect(q('.tarjeta').classList).not.toContain('con-clase-hoy');
+      expect(q('.btn-grupo').textContent).toContain('Ver grupo');
+      expect(q('.btn-grupo').textContent).not.toContain('Registrar asistencia de hoy');
+      expect(q('.btn-grupo').classList).not.toContain('btn-hoy');
+      expect(q('.btn-grupo').getAttribute('aria-label')).toContain('Ver grupo: Baloncesto');
+      expect(q('.btn-grupo').getAttribute('aria-label')).toContain('(asistencia registrada hoy)');
+    });
+
+    it('con novedad: "Clase de hoy no realizada", que prevalece si además hubo una confirmación sin asistentes', () => {
+      poner([registrada({ novedadHoy: { codigo: 1, fecha: '2026-11-04', motivo: 'CLIMA', descripcion: null } })]);
+      expect(q('.insignia-no-realizada').textContent).toContain('Clase de hoy no realizada');
+      expect(el().querySelector('.insignia-registrada')).toBeNull();
+      expect(el().querySelector('.insignia-hoy')).toBeNull();
+      expect(q('.btn-grupo').textContent).toContain('Ver grupo');
+    });
+
+    it('una asistencia registrada de otra fecha se ignora', () => {
+      poner([deHoy({ fechaAsistenciaHoy: '2026-11-03' })]);
+      expect(el().querySelector('.insignia-registrada')).toBeNull();
+      expect(q('.btn-grupo').textContent).toContain('Registrar asistencia de hoy');
+    });
+
+    it('registrada fuera de horario (la registra el Coordinador) también se muestra', () => {
+      poner([grupo({ fechaAsistenciaHoy: '2026-11-04' })]);
+      expect(el().querySelector('.insignia-registrada')).not.toBeNull();
+    });
+
+    it('el grupo pendiente de registrar va antes que el ya registrado', () => {
+      poner([
+        registrada({ curso: 'Ajedrez' }),
+        deHoy({ curso: 'Natación' }),
+      ]);
+      expect(qa('.curso').map(c => c.textContent?.trim())).toEqual(['Natación', 'Ajedrez']);
+    });
+  });
+
   describe('clase de hoy no realizada (novedad activa)', () => {
     const conNovedad = (over: Partial<MiGrupoInstructorDTO> = {}): MiGrupoInstructorDTO =>
       grupo({ horarios: [horario(2, 'Miércoles', '18:00:00', '20:00:00')], novedadHoy: { codigo: 1, fecha: '2026-11-04', motivo: 'CLIMA', descripcion: null }, ...over });

@@ -38,6 +38,8 @@ export interface MiGrupoInstructorDTO {
   horarios: MisCursosHorarioDTO[];
   /** La clase de hoy fue marcada como no realizada (novedad activa); null o ausente si se dicta normalmente. */
   novedadHoy?: NovedadHoyDTO | null;
+  /** Fecha (yyyy-MM-dd) de hoy si la asistencia de hoy ya fue registrada; null o ausente si no. */
+  fechaAsistenciaHoy?: string | null;
 }
 
 /** Novedad activa de hoy de un grupo, tal como la devuelve "Cursos a mi cargo". */
