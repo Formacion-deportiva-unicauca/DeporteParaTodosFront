@@ -19,6 +19,9 @@
       <span class="insignia-hoy" *ngIf="claseHoyActiva(g)">
         <mat-icon aria-hidden="true">today</mat-icon> Hoy · {{ textoHoy(g) }}
       </span>
+      <span class="insignia-registrada" *ngIf="asistenciaRegistradaHoy(g)" role="status">
+        <mat-icon aria-hidden="true">check_circle</mat-icon> Asistencia registrada hoy
+      </span>
       <span class="insignia-no-realizada" *ngIf="claseNoRealizadaHoy(g)" role="status">
         <mat-icon aria-hidden="true">event_busy</mat-icon> Clase de hoy no realizada · {{ textoNovedad(g) }}
       </span>

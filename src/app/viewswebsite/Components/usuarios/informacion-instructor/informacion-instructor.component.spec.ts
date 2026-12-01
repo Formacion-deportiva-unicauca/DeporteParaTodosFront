@@ -300,6 +300,8 @@ describe('InformacinInstructorComponent › diseño de la vista', () => {
     await montar('Instructor', [hoy, { ...mockGrupo, iterable: 2, horarios: [] }]);
     expect(component.gruposConClaseHoy).toBe(1);
     expect(q('.banner-hoy').textContent).toContain('tienes 1 clase');
+    // El orden pone delante lo pendiente: un grupo ya registrado o con novedad no va primero aunque tenga clase hoy.
+    expect(q('.banner-hoy p').textContent).toContain('Los grupos con asistencia pendiente hoy aparecen primero.');
     expect(q('.banner-hoy').getAttribute('role')).toBe('status');
     expect(Array.from(el().querySelectorAll('.cifra'))[2].textContent).toContain('1');
   });

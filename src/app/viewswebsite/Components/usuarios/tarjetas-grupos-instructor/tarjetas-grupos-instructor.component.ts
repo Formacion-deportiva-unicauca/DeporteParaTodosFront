@@ -46,9 +46,14 @@ export class TarjetasGruposInstructorComponent {
     return `Motivo: ${motivoNombre(n.motivo)}${descripcion ? ` · ${descripcion}` : ''}`;
   }
 
-  /** Hay clase hoy y se va a dictar: es la única que invita a registrar asistencia. */
+  /** La asistencia de hoy ya se registró. Una novedad de hoy prevalece: esa clase no se realizó. */
+  asistenciaRegistradaHoy(g: MiGrupoInstructorDTO): boolean {
+    return String(g.fechaAsistenciaHoy ?? '').substring(0, 10) === this.fechaHoy && !this.claseNoRealizadaHoy(g);
+  }
+
+  /** Hay clase hoy, se va a dictar y falta su asistencia: es la única que invita a registrarla. */
   claseHoyActiva(g: MiGrupoInstructorDTO): boolean {
-    return this.clasesHoy(g).length > 0 && !this.claseNoRealizadaHoy(g);
+    return this.clasesHoy(g).length > 0 && !this.claseNoRealizadaHoy(g) && !this.asistenciaRegistradaHoy(g);
   }
 
   /** Primero los grupos con clase hoy; el resto conserva el orden alfabético por curso. */
@@ -102,7 +107,8 @@ export class TarjetasGruposInstructorComponent {
   /** Nombre accesible del botón: dice a qué grupo lleva. */
   etiquetaBoton(g: MiGrupoInstructorDTO): string {
     const accion = this.claseHoyActiva(g) ? 'Registrar asistencia de hoy' : 'Ver grupo';
-    const aviso = this.claseNoRealizadaHoy(g) ? ' (clase de hoy no realizada)' : '';
+    const aviso = this.claseNoRealizadaHoy(g) ? ' (clase de hoy no realizada)'
+      : this.asistenciaRegistradaHoy(g) ? ' (asistencia registrada hoy)' : '';
     return `${accion}: ${g.curso}, ${this.periodo(g)} ${this.nombreGrupo(g)}${aviso}`;
   }
 }
