@@ -8,6 +8,8 @@ import { SidenavStub } from 'src/app/testing/sidenav-stub';
 import { ReporteMensualComponent } from './reporte-mensual.component';
 import { ReporteMensualService } from 'src/app/services/reporte-mensual.service';
 import { PerfilService } from 'src/app/services/perfil.service';
+import { AuthService } from 'src/app/services/auth.service';
+import { COLOR_GENERO } from 'src/app/shared/reporte-mensual-colores';
 import { NotificacionService } from 'src/app/shared/notificacion/notificacion.service';
 import { OpcionesReporteDTO, ReporteMensualDTO } from 'src/app/Models/DTOs/reporte-mensual-dto';
 import { AVISO_FACULTAD, mesActual, mesInicial } from 'src/app/shared/reporte-mensual.util';
@@ -77,6 +79,7 @@ describe('ReporteMensualComponent', () => {
       providers: [
         { provide: ReporteMensualService, useValue: servicio },
         { provide: PerfilService, useValue: { perfil$: perfil$.asObservable() } },
+        { provide: AuthService, useValue: { getProfile: () => ({ name: 'Ana Ruiz' }) } },
         { provide: NotificacionService, useValue: jasmine.createSpyObj('NotificacionService', ['exito', 'error', 'info']) },
       ],
     })
@@ -386,6 +389,33 @@ describe('ReporteMensualComponent', () => {
     expect(pestanas[0].classList).toContain('activa');
     expect(pestanas[0].getAttribute('aria-current')).toBe('page');
     expect(pestanas[1].getAttribute('href')).toBe('/reportes/clases');
+  });
+
+  // ── Calidad visual ────────────────────────────────────────────────────────
+
+  it('cada indicador explica en una frase qué mide', () => {
+    crear();
+    const ayudas = qa('.cifra .que-mide').map(a => (a.textContent ?? '').trim());
+    expect(ayudas.length).toBe(4);
+    expect(ayudas[1]).toContain('Asistencias presentes');
+    ayudas.forEach(a => expect(a.length).toBeGreaterThan(20));
+  });
+
+  it('colores fijos por categoría, los del manual, y porcentajes del vínculo con un decimal', () => {
+    crear();
+    expect(component.coloresGenero).toEqual([{ name: 'Hombres', value: COLOR_GENERO['Hombres'] }, { name: 'Mujeres', value: COLOR_GENERO['Mujeres'] }]);
+    expect(component.coloresVinculo).toEqual([{ name: 'Estudiante', value: '#001282' }, { name: 'Docente', value: '#0051C6' }]);
+    expect(getComputedStyle(q('.leyenda .muestra.hombres')).backgroundColor).toBe('rgb(0, 81, 198)');
+    expect(q('.resumen-vinculo').textContent).toContain('Estudiante: 80 (7,3 %)');
+  });
+
+  it('si la medida elegida no tiene datos, lo dice en lugar de dibujar gráficas vacías', () => {
+    const totales = { ...reporte().totales!, atencionesHombres: 0, atencionesMujeres: 0, atencionesTotal: 0 };
+    servicio.getMensual.and.returnValue(of(reporte({ totales })));
+    crear();
+    expect(q('.medida-vacia').textContent).toContain('No hay atenciones en este mes');
+    expect(q('.medida-vacia').textContent).toContain('Cambie a Inscritos');
+    expect(qa('.lienzo').length).toBe(0);
   });
 
   // ── Exportación ───────────────────────────────────────────────────────────

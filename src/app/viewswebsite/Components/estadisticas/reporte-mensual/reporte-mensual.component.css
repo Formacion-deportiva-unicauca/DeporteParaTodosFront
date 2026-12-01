@@ -53,21 +53,20 @@
 
 /* Avisos y estados */
 .banner { display: flex; align-items: flex-start; gap: 0.75rem; margin-bottom: 1rem; padding: 0.9rem 1.1rem; border-left: 4px solid; border-radius: var(--radio-pequeno); }
-.banner p { margin: 0; }
+.banner p, .vacio p, .aviso-acceso p { margin: 0; }
 .banner-info { border-color: var(--color-terciario); background: #d8e3ff; color: var(--color-primario); }
 .banner-error { align-items: center; flex-wrap: wrap; border-color: var(--color-error); background: var(--color-error-contenedor); color: var(--color-sobre-error-contenedor); }
 .banner-error p { flex: 1 1 200px; }
 .vacio { display: flex; flex-direction: column; align-items: center; gap: 0.5rem; margin: 1rem 0; padding: 2rem 1rem; text-align: center; }
-.vacio p { margin: 0; }
 .aviso-acceso { display: flex; align-items: center; gap: 0.75rem; max-width: 720px; margin: 2rem auto; padding: 1.25rem 1.5rem; border-left: 4px solid var(--color-error); border-radius: var(--radio-pequeno); background: var(--color-error-contenedor); color: var(--color-sobre-error-contenedor); }
-.aviso-acceso p { margin: 0; }
 
 /* Tarjetas */
 .cifras { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; margin: 0 0 1rem; }
 .cifra { padding: 0.9rem 1.1rem; }
 .cifra dt { font-size: var(--texto-caption); color: var(--color-neutro-texto); }
 .cifra dd { margin: 0.1rem 0 0; font-family: var(--fuente-titulos); font-size: var(--texto-h5); font-weight: 700; line-height: 1.1; color: var(--color-primario); }
-.cifra dd.detalle { margin-top: 0.35rem; font-family: var(--fuente-cuerpo); font-size: var(--texto-caption); font-weight: 400; color: var(--color-neutro-texto); }
+.cifra dd + dd { margin-top: 0.35rem; font: 400 var(--texto-caption)/1.4 var(--fuente-cuerpo); color: var(--color-neutro-texto); }
+.cifra dd.que-mide { border-top: 1px solid #e3e3e8; }
 
 /* Franja de calidad de datos: el naranja del lineamiento advierte, y siempre va con texto e icono */
 .calidad { display: flex; align-items: flex-start; gap: 0.75rem; margin-bottom: 1.25rem; padding: 0.8rem 1.1rem; border-left: 4px solid var(--color-accesibilidad); border-radius: var(--radio-pequeno); background: #e8f5e3; color: #17520a; }
@@ -80,12 +79,12 @@
 .graficas-cabecera { display: flex; align-items: center; flex-wrap: wrap; gap: 0.75rem 1.5rem; margin-bottom: 0.75rem; }
 .graficas-cabecera .btn-secundario { margin-left: auto; }
 .medida { display: flex; gap: 1rem; margin: 0; padding: 0; border: 0; }
-.leyenda { display: flex; gap: 1.25rem; margin: 0 0 0.5rem; padding: 0; list-style: none; font-size: var(--texto-caption); color: var(--color-neutro-texto); }
-.leyenda li { display: inline-flex; align-items: center; gap: 0.4rem; }
+.leyenda, .resumen-dona { display: flex; gap: 0.25rem 1.25rem; margin: 0 0 0.5rem; padding: 0; list-style: none; font-size: var(--texto-caption); color: var(--color-neutro-texto); }
+.leyenda li, .resumen-dona li { display: inline-flex; align-items: center; gap: 0.4rem; }
 .muestra { width: 14px; height: 14px; }
-.hombres { background: #1d72d3; }
-.mujeres { background: #ff6c08; }
-.resumen-dona { margin: 0.25rem 0 0; text-align: center; font-size: var(--texto-caption); color: var(--color-neutro-texto); }
+.hombres { background: #0051c6; }
+.mujeres { background: #ec6c1f; }
+.resumen-dona { flex-wrap: wrap; justify-content: center; margin: 0.25rem 0 0; }
 .grafica { margin: 0; }
 .grafica-ancha { grid-column: 1 / -1; }
 .grafica figcaption { margin-bottom: 0.25rem; font-family: var(--fuente-titulos); font-weight: 600; color: var(--color-primario); }
@@ -106,10 +105,16 @@
 .nota { font-size: var(--texto-caption); color: var(--color-neutro-texto); }
 .solo-lectores { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
+/* Pantallas medianas: con el menú lateral abierto no caben cuatro columnas ni dos gráficas lado a lado */
+@media (max-width: 1199.98px) {
+  .filtros-campos { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .cifras { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .rejilla-graficas { grid-template-columns: minmax(0, 1fr); }
+}
 @media (max-width: 991.98px) {
-  .filtros-campos, .cifras { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .filtros-campos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .grupo-vinculo { grid-column: 1 / -1; }
-  .rejilla-graficas, .rejilla-tablas { grid-template-columns: minmax(0, 1fr); }
+  .rejilla-tablas { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 575.98px) {
   .filtros-campos, .cifras { grid-template-columns: minmax(0, 1fr); }

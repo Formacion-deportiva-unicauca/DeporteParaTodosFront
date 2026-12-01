@@ -29,7 +29,7 @@ describe('reporte-mensual.util', () => {
       expect(formatoNumero(null)).toBe('0');
     });
     it('porcentaje con coma decimal y sin dividir por cero', () => {
-      expect(formatoPorcentaje(1, 4)).toBe('25 %');
+      expect(formatoPorcentaje(1, 4)).toBe('25,0 %');                  // siempre un decimal
       expect(formatoPorcentaje(1, 8)).toBe('12,5 %');
       expect(formatoPorcentaje(0, 0)).toBe('—');
     });
@@ -39,7 +39,9 @@ describe('reporte-mensual.util', () => {
     });
     it('la fecha de generación está en español y en la zona de Bogotá', () => {
       // 2026-11-20 02:30 UTC = 19 de noviembre, 21:30 en Bogotá.
-      expect(fechaDeGeneracion(new Date('2026-11-20T02:30:00Z'))).toContain('19 de noviembre de 2026');
+      const texto = fechaDeGeneracion(new Date('2026-11-20T02:30:00Z'));
+      expect(texto).toContain('19/11/2026');
+      expect(texto).toContain('9:30');
     });
     it('el público del curso en palabras', () => {
       expect(nombrePublico('ESTUDIANTE')).toBe('Estudiantes');
@@ -125,22 +127,45 @@ describe('reporte-mensual.util', () => {
   });
 
   describe('contenido exportable (PDF)', () => {
-    it('lleva los filtros aplicados y la fecha de generación en el encabezado, las filas, los totales y las notas de calidad', () => {
+    const datos = { generado: '19/11/2026, 3:30 p. m.', usuario: 'Ana Ruiz', medida: 'atenciones' as const };
+
+    it('lleva periodo, quién y cuándo, filtros en lenguaje claro, indicadores, filas, totales y calidad', () => {
       const f: FiltrosReporte = { ...filtrosVacios('2026-10'), genero: 'F', facultad: 'Ingeniería' };
-      const c = contenidoExportable(reporte(), f, '19 de noviembre de 2026, 3:30 p. m.');
-      expect(c.generado).toContain('19 de noviembre de 2026');
-      expect(c.filtros).toEqual(['Mes: Octubre de 2026', 'Género: Mujeres', 'Facultad: Ingeniería']);
+      const c = contenidoExportable(reporte(), f, datos);
+      expect(c.periodo).toBe('octubre de 2026');
+      expect(c.generado).toContain('19/11/2026');
+      expect(c.generadoPor).toBe('Ana Ruiz');
+      expect(c.filtros).toBe('Género: Mujeres; Facultad: Ingeniería');
+      expect(c.indicadores.map(i => [i.etiqueta, i.valor])).toEqual([
+        ['Inscritos del mes', '30'], ['Atenciones', '110'], ['Personas atendidas', '25'], ['Personas inscritas', '28']]);
       expect(c.cabecera.length).toBe(9);
-      expect(c.filas.length).toBe(2);
       expect(c.filas[0]).toEqual(['Seleccionado', 'Voleibol', 'Toda la comunidad', '8', '12', '20', '30', '50', '80']);
       expect(c.pie).toEqual(['Total', '', '', '13', '17', '30', '40', '70', '110']);
-      expect(c.vinculos).toEqual([['Estudiante', '20', '80'], ['Docente', '10', '30']]);
-      expect(c.notas.join(' ')).toContain('Personas distintas atendidas: 25');
-      expect(c.notas.join(' ')).toContain('2 clases sin confirmar');
+      expect(c.calidad.conAlertas).toBeTrue();
+      expect(c.calidad.texto).toContain('2 clases del mes sin confirmar');
+      expect(c.calidad.texto).toContain('1 atención de una persona sin inscripción');
+      expect(c.definiciones).toContain('Atención = una asistencia presente');
+      expect(c.definiciones).toContain('Administrativos y contratistas no tienen facultad registrada');
     });
+
+    it('sin filtros ni nombre de usuario: lo dice; los porcentajes por género tienen un decimal', () => {
+      const c = contenidoExportable(reporte(), filtrosVacios('2026-10'), { ...datos, usuario: ' ' });
+      expect(c.filtros).toBe('ninguno (todos los cursos)');
+      expect(c.generadoPor).toBe('[Nombre del coordinador]');
+      expect(c.genero.map(g => g.porcentaje)).toEqual(['36,4 %', '63,6 %']);
+      expect(c.definiciones).not.toContain('facultad');
+    });
+
+    it('las gráficas usan la medida elegida', () => {
+      const c = contenidoExportable(reporte(), filtrosVacios('2026-10'), { ...datos, medida: 'inscritos' });
+      expect(c.medida).toBe('Inscritos');
+      expect(c.cursos[0]).toEqual({ nombre: 'Voleibol', hombres: 8, mujeres: 12 });
+      expect(c.totalGenero).toBe(30);
+      expect(c.vinculos[0]).toEqual({ nombre: 'Estudiante', valor: 20 });
+    });
+
     it('los totales del archivo son los de la pantalla (suma de las filas)', () => {
-      const r = reporte();
-      const c = contenidoExportable(r, filtrosVacios('2026-10'), 'x');
+      const c = contenidoExportable(reporte(), filtrosVacios('2026-10'), datos);
       const suma = c.filas.reduce((s, fila) => s + Number(fila[8].replace(/\./g, '')), 0);
       expect(suma).toBe(Number(c.pie[8]));
     });
