@@ -109,6 +109,7 @@
     <div *ngIf="estado === 'sinDatosDelMes'" class="vacio" role="status">
       <mat-icon aria-hidden="true" fontSet="material-icons-outlined">event_busy</mat-icon>
       <p><strong>No hay datos de este mes.</strong> Elija otro mes en el selector.</p>
+      <p class="ayuda">Un mes tiene datos cuando hay inscripciones vigentes o asistencias registradas.</p>
     </div>
 
     <!-- Vacío por filtros -->
@@ -131,21 +132,25 @@
           <dt>Inscritos del mes</dt>
           <dd>{{ numero(t.inscritosTotal) }}</dd>
           <dd class="detalle">{{ numero(t.inscritosHombres) }} hombres · {{ numero(t.inscritosMujeres) }} mujeres</dd>
+          <dd class="que-mide">Inscripciones vigentes en algún momento del mes, sin lista de espera. Quien está en dos cursos cuenta dos veces.</dd>
         </div>
         <div class="cifra">
           <dt>Atenciones</dt>
           <dd>{{ numero(t.atencionesTotal) }}</dd>
           <dd class="detalle">{{ numero(t.atencionesHombres) }} hombres · {{ numero(t.atencionesMujeres) }} mujeres</dd>
+          <dd class="que-mide">Asistencias presentes en las clases del mes: una por persona y clase.</dd>
         </div>
         <div class="cifra">
           <dt>Personas atendidas</dt>
           <dd>{{ numero(t.personasDistintasAtendidas) }}</dd>
           <dd class="detalle">Personas distintas; no se suman entre cursos</dd>
+          <dd class="que-mide">Cuántas personas asistieron al menos una vez.</dd>
         </div>
         <div class="cifra">
           <dt>Personas inscritas</dt>
           <dd>{{ numero(t.personasDistintasInscritas) }}</dd>
           <dd class="detalle">Personas distintas; no se suman entre cursos</dd>
+          <dd class="que-mide">Cuántas personas estuvieron inscritas en al menos un curso.</dd>
         </div>
       </dl>
 
@@ -182,37 +187,48 @@
           </button>
         </div>
 
-        <ul class="leyenda" *ngIf="!verTabla" aria-label="Colores de las gráficas por género">
+        <p class="vacio medida-vacia" role="status" *ngIf="!verTabla && totalMedida === 0">
+          <mat-icon aria-hidden="true" fontSet="material-icons-outlined">bar_chart</mat-icon>
+          No hay {{ textoMedida }} en este mes con los filtros actuales; no hay nada que graficar.
+          {{ medida === 'atenciones' ? 'Cambie a Inscritos para ver las inscripciones.' : 'Cambie a Atenciones para ver las asistencias.' }}
+        </p>
+
+        <ul class="leyenda" *ngIf="!verTabla && totalMedida > 0" aria-label="Colores de las gráficas por género">
           <li><span class="muestra hombres" aria-hidden="true"></span>Hombres</li>
           <li><span class="muestra mujeres" aria-hidden="true"></span>Mujeres</li>
         </ul>
 
-        <div class="rejilla-graficas" *ngIf="!verTabla">
+        <div class="rejilla-graficas" *ngIf="!verTabla && totalMedida > 0">
           <figure class="grafica grafica-ancha">
             <figcaption>Por curso, hombres y mujeres</figcaption>
             <div class="lienzo" [style.height.px]="alturaGraficaCursos" role="img" [attr.aria-label]="'Gráfica de ' + textoMedida + ' por curso. Los mismos datos están en la tabla de detalle.'">
-              <ngx-charts-bar-horizontal-2d [results]="datosCurso" [scheme]="esquemaGenero" [xAxis]="true" [yAxis]="true"
-                [legend]="false" [trimYAxisTicks]="false" [showDataLabel]="true" [animations]="false" [roundEdges]="false">
+              <ngx-charts-bar-horizontal-2d [results]="datosCurso" [scheme]="esquemaGenero" [customColors]="coloresGenero" [xAxis]="true" [yAxis]="true"
+                [legend]="false" [trimYAxisTicks]="false" [showDataLabel]="true" [dataLabelFormatting]="numero" [xAxisTickFormatting]="numero"
+                [animations]="false" [roundEdges]="false">
               </ngx-charts-bar-horizontal-2d>
             </div>
           </figure>
           <figure class="grafica">
             <figcaption>Por género</figcaption>
             <div class="lienzo" [style.height.px]="280" role="img" [attr.aria-label]="'Gráfica por género. ' + resumen(datosGenero)">
-              <ngx-charts-pie-chart [results]="datosGenero" [scheme]="esquemaGenero" [doughnut]="true" [labels]="true" [legend]="false" [animations]="false">
+              <ngx-charts-pie-chart [results]="datosGenero" [scheme]="esquemaGenero" [customColors]="coloresGenero" [doughnut]="true" [labels]="false"
+                [legend]="false" [animations]="false">
               </ngx-charts-pie-chart>
             </div>
-            <p class="resumen-dona">
-              <ng-container *ngFor="let g of datosGenero; let ultimo = last">{{ g.name }}: {{ numero(g.value) }} ({{ porcentaje(g.value, medida === 'atenciones' ? t.atencionesTotal : t.inscritosTotal) }}){{ ultimo ? '' : ' · ' }}</ng-container>
-            </p>
+            <ul class="resumen-dona">
+              <li *ngFor="let g of datosGenero"><span class="muestra" aria-hidden="true" [style.background]="colorGenero(g.name)"></span>{{ g.name }}: {{ numero(g.value) }} ({{ porcentaje(g.value, totalMedida) }})</li>
+            </ul>
           </figure>
           <figure class="grafica">
             <figcaption>Por vínculo</figcaption>
             <div class="lienzo" [style.height.px]="280" role="img" [attr.aria-label]="'Gráfica por vínculo. ' + resumen(datosVinculo)">
-              <ngx-charts-bar-horizontal [results]="datosVinculo" [scheme]="esquemaVinculo" [xAxis]="true" [yAxis]="true" [showDataLabel]="true"
-                [animations]="false" [roundEdges]="false">
+              <ngx-charts-bar-horizontal [results]="datosVinculo" [scheme]="esquemaVinculo" [customColors]="coloresVinculo" [xAxis]="true" [yAxis]="true"
+                [showDataLabel]="true" [dataLabelFormatting]="numero" [xAxisTickFormatting]="numero" [trimYAxisTicks]="false" [animations]="false" [roundEdges]="false">
               </ngx-charts-bar-horizontal>
             </div>
+            <ul class="resumen-dona resumen-vinculo">
+              <li *ngFor="let v of datosVinculo"><span class="muestra" aria-hidden="true" [style.background]="colorVinculo(v.name)"></span>{{ v.name }}: {{ numero(v.value) }} ({{ porcentaje(v.value, totalMedida) }})</li>
+            </ul>
           </figure>
         </div>
 
@@ -225,7 +241,7 @@
               <tbody>
                 <tr *ngFor="let g of datosGenero">
                   <th scope="row">{{ g.name }}</th><td class="num">{{ numero(g.value) }}</td>
-                  <td class="num">{{ porcentaje(g.value, medida === 'atenciones' ? t.atencionesTotal : t.inscritosTotal) }}</td>
+                  <td class="num">{{ porcentaje(g.value, totalMedida) }}</td>
                 </tr>
               </tbody>
             </table>
@@ -237,7 +253,7 @@
               <tbody>
                 <tr *ngFor="let v of datosVinculo">
                   <th scope="row">{{ v.name }}</th><td class="num">{{ numero(v.value) }}</td>
-                  <td class="num">{{ porcentaje(v.value, medida === 'atenciones' ? t.atencionesTotal : t.inscritosTotal) }}</td>
+                  <td class="num">{{ porcentaje(v.value, totalMedida) }}</td>
                 </tr>
               </tbody>
             </table>
@@ -281,8 +297,7 @@
             </tfoot>
           </table>
         </div>
-        <p class="nota">Atención = una asistencia presente de una persona a una sesión de un grupo (quien asiste a dos cursos suma una atención en cada uno).
-          Inscritos = inscritos en algún momento del mes, sin lista de espera.</p>
+        <p class="nota">{{ definiciones }}</p>
       </section>
     </ng-container>
   </div>

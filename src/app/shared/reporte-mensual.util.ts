@@ -4,7 +4,7 @@ import { FiltrosReporte, FilaReporteDTO, ReporteMensualDTO } from '../Models/DTO
 
 const ZONA = 'America/Bogota';
 const NUMERO = new Intl.NumberFormat('es-CO');
-const PORCENTAJE = new Intl.NumberFormat('es-CO', { style: 'percent', maximumFractionDigits: 1 });
+const PORCENTAJE = new Intl.NumberFormat('es-CO', { style: 'percent', minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
 export type Medida = 'atenciones' | 'inscritos';
 export type EstadoVistaReporte = 'cargando' | 'sinPermiso' | 'error' | 'sinDatosDelMes' | 'vacioPorFiltros' | 'listo';
@@ -12,11 +12,17 @@ export type EstadoVistaReporte = 'cargando' | 'sinPermiso' | 'error' | 'sinDatos
 export const VINCULOS = ['Estudiante', 'Docente', 'Administrativo', 'Contratista'];
 export const AVISO_FACULTAD = 'Administrativos y contratistas no tienen facultad registrada y no se incluyen';
 
+/** Qué cuenta y qué no: el mismo texto en la pantalla y en el PDF (describe lo que hace el cálculo del backend). */
+export const DEFINICIONES = 'Atención = una asistencia presente de una persona a una sesión de un grupo (quien asiste a dos cursos suma una '
+  + 'atención en cada uno). Inscritos = inscritos en algún momento del mes, sin lista de espera. Personas distintas = cada persona '
+  + 'cuenta una sola vez, aunque esté en varios cursos. Género según el registro del perfil. Se excluyen las inasistencias, los grupos, '
+  + 'cursos, modalidades, clases y asistencias eliminados, y la categoría «Representativa institucional».';
+
 export function formatoNumero(n: number | null | undefined): string {
   return NUMERO.format(n ?? 0);
 }
 
-/** 0,25 → "25 %": con 0 de total no hay porcentaje que mostrar. */
+/** 0,25 → "25,0 %" (siempre un decimal): con 0 de total no hay porcentaje que mostrar. */
 export function formatoPorcentaje(parte: number, total: number): string {
   return total > 0 ? PORCENTAJE.format(parte / total).replace(/\s?%/, ' %') : '—';
 }
@@ -135,7 +141,9 @@ export function resumenGrafica(datos: { name: string; value: number }[]): string
   return datos.map(d => `${d.name}: ${formatoNumero(d.value)}`).join('; ');
 }
 
-/** Fecha y hora de generación del archivo, en Bogotá y formato colombiano. */
+/** Fecha y hora de generación del archivo, en Bogotá: "30/11/2026, 10:33 p. m.". */
 export function fechaDeGeneracion(ahora: Date = new Date()): string {
-  return new Intl.DateTimeFormat('es-CO', { dateStyle: 'long', timeStyle: 'short', timeZone: ZONA }).format(ahora);
+  return new Intl.DateTimeFormat('es-CO', {
+    day: '2-digit', month: '2-digit', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true, timeZone: ZONA,
+  }).format(ahora);
 }

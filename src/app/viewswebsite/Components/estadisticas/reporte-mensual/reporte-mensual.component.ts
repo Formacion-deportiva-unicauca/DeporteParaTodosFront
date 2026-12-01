@@ -12,11 +12,15 @@ import { ReporteMensualService } from 'src/app/services/reporte-mensual.service'
 import { NotificacionService } from 'src/app/shared/notificacion/notificacion.service';
 import { FiltrosReporte, OpcionesReporteDTO, ReporteMensualDTO } from 'src/app/Models/DTOs/reporte-mensual-dto';
 import {
-  AVISO_FACULTAD, EstadoVistaReporte, Medida, VINCULOS, datosBarrasPorCurso, datosBarrasPorVinculo, datosDonaGenero,
+  AVISO_FACULTAD, DEFINICIONES, EstadoVistaReporte, Medida, VINCULOS, datosBarrasPorCurso, datosBarrasPorVinculo, datosDonaGenero,
   estadoDelReporte, fechaDeGeneracion, filtrosEnTexto, filtrosVacios, formatoNumero, formatoPorcentaje, hayFiltros,
   mesInicial, mesesDisponibles, nombrePublico, resumenGrafica,
 } from 'src/app/shared/reporte-mensual.util';
 import { contenidoExportable } from 'src/app/shared/reporte-mensual-exportar.util';
+import { construirPdf } from 'src/app/shared/reporte-mensual-pdf';
+import { CONFIG_INSTITUCIONAL } from 'src/app/shared/reporte-institucional.config';
+import { COLOR_GENERO, colorDeVinculo } from 'src/app/shared/reporte-mensual-colores';
+import { AuthService } from 'src/app/services/auth.service';
 
 /**
  * Reporte mensual (solo Coordinador). El backend decide: si responde 403 se muestra "sin permiso". Los filtros se aplican con el
@@ -32,9 +36,12 @@ import { contenidoExportable } from 'src/app/shared/reporte-mensual-exportar.uti
 export class ReporteMensualComponent implements OnInit, OnDestroy {
   readonly vinculos = VINCULOS;
   readonly avisoFacultad = AVISO_FACULTAD;
-  /** Hombres azul y mujeres naranja; además cada barra lleva su valor y hay una tabla equivalente: el color nunca es lo único. */
-  readonly esquemaGenero: Color = { name: 'genero', selectable: true, group: ScaleType.Ordinal, domain: ['#1d72d3', '#ff6c08'] };
-  readonly esquemaVinculo: Color = { name: 'vinculo', selectable: true, group: ScaleType.Ordinal, domain: ['#000066', '#1d72d3', '#5bae40', '#5a00ba'] };
+  readonly definiciones = DEFINICIONES;
+  /** Colores fijos por categoría (los mismos del PDF); además cada barra lleva su valor y hay una tabla equivalente. */
+  readonly coloresGenero = Object.entries(COLOR_GENERO).map(([name, value]) => ({ name, value }));
+  coloresVinculo: { name: string; value: string }[] = [];
+  readonly esquemaGenero: Color = { name: 'genero', selectable: true, group: ScaleType.Ordinal, domain: Object.values(COLOR_GENERO) };
+  readonly esquemaVinculo: Color = { name: 'vinculo', selectable: true, group: ScaleType.Ordinal, domain: [COLOR_GENERO['Hombres']] };
 
   estado: EstadoVistaReporte = 'cargando';
   perfil = '';
@@ -62,6 +69,7 @@ export class ReporteMensualComponent implements OnInit, OnDestroy {
     private perfilService: PerfilService,
     private notificaciones: NotificacionService,
     private router: Router,
+    private auth: AuthService,
   ) {
     this.formulario = fb.group({
       mes: [''], disciplina: [''], modalidad: [''], publico: [''], vinculos: [[] as string[]],
@@ -187,28 +195,17 @@ export class ReporteMensualComponent implements OnInit, OnDestroy {
     return !!c && (c.clasesSinConfirmar > 0 || c.atencionesSinInscripcion > 0);
   }
 
-  /** Exporta el PDF con lo que se ve (mismos filtros y cifras), con los filtros aplicados y la fecha de generación en el encabezado. */
+  /** Exporta el informe institucional con lo que se ve: mismos filtros, cifras y medida (atenciones o inscritos). */
   async exportarPDF(): Promise<void> {
     if (!this.reporte || this.estado !== 'listo' || this.exportando) return;
     this.exportando = true;
     try {
-      const contenido = contenidoExportable(this.reporte, this.aplicados, fechaDeGeneracion());
+      const claims = this.auth.getProfile() as { name?: string } | null;
+      const contenido = contenidoExportable(this.reporte, this.aplicados,
+        { generado: fechaDeGeneracion(), usuario: claims?.name ?? '', medida: this.medida });
       const { default: jsPDF } = await import('jspdf');
       const { default: autoTable } = await import('jspdf-autotable');
-      const doc = new jsPDF('l', 'mm', 'a4');
-      doc.setFontSize(16);
-      doc.text(contenido.titulo, 14, 16);
-      doc.setFontSize(9);
-      let y = 23;
-      [`Generado el ${contenido.generado}`, ...contenido.filtros].forEach(linea => { doc.text(linea, 14, y); y += 5; });
-      autoTable(doc, { startY: y + 2, head: [contenido.cabecera], body: contenido.filas, foot: [contenido.pie], showFoot: 'lastPage',
-        styles: { fontSize: 8 }, headStyles: { fillColor: [0, 0, 102] }, footStyles: { fillColor: [236, 240, 255], textColor: [0, 0, 102] } });
-      const despues = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 8;
-      autoTable(doc, { startY: despues, head: [['Vínculo', 'Inscritos', 'Atenciones']], body: contenido.vinculos, styles: { fontSize: 8 },
-        headStyles: { fillColor: [0, 0, 102] } });
-      const despues2 = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 6;
-      doc.setFontSize(8);
-      contenido.notas.forEach((nota, i) => doc.text(nota, 14, despues2 + i * 4));
+      const doc = construirPdf(jsPDF, autoTable, contenido, CONFIG_INSTITUCIONAL);
       doc.save(`reporte-mensual-${this.aplicados.mes}.pdf`);
     } catch {
       this.notificaciones.error('No se pudo exportar el PDF', 'Intente de nuevo.');
@@ -233,7 +230,17 @@ export class ReporteMensualComponent implements OnInit, OnDestroy {
     this.datosCurso = datosBarrasPorCurso(this.reporte, this.medida);
     this.datosGenero = datosDonaGenero(this.reporte, this.medida);
     this.datosVinculo = datosBarrasPorVinculo(this.reporte, this.medida);
+    this.coloresVinculo = this.datosVinculo.map(v => ({ name: v.name, value: colorDeVinculo(v.name) }));
     this.alturaGraficaCursos = Math.max(280, this.datosCurso.length * 72 + 110);
+  }
+
+  readonly colorVinculo = colorDeVinculo;
+  readonly colorGenero = (nombre: string): string => COLOR_GENERO[nombre];
+
+  /** Total de la medida elegida (atenciones o inscritos): base de los porcentajes. */
+  get totalMedida(): number {
+    const t = this.reporte?.totales;
+    return (this.medida === 'atenciones' ? t?.atencionesTotal : t?.inscritosTotal) ?? 0;
   }
 
   private fallo(err: { status?: number }): void {
