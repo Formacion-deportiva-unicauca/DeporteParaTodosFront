@@ -2,6 +2,7 @@ import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { FiltrosReporte, FilaReporteDTO, ReporteMensualDTO } from '../Models/DTOs/reporte-mensual-dto';
 import { CONFIG_INSTITUCIONAL, ConfiguracionInstitucional } from './reporte-institucional.config';
+import { COLOR_GENERO, COLOR_VINCULO } from './reporte-mensual-colores';
 import { contenidoExportable } from './reporte-mensual-exportar.util';
 import { construirPdf, textoSeguro } from './reporte-mensual-pdf';
 import { filtrosVacios } from './reporte-mensual.util';
@@ -110,6 +111,19 @@ describe('PDF institucional del reporte mensual', () => {
   it('sin atenciones en la medida elegida no falla (dona vacía)', () => {
     const r = reporte(NOMBRES, { totales: { ...reporte(NOMBRES).totales!, atencionesHombres: 0, atencionesMujeres: 0, atencionesTotal: 0 } });
     expect(() => crear(r)).not.toThrow();
+  });
+
+  it('cada vínculo tiene su color y Docente (teal) no comparte el azul de Hombres', () => {
+    expect(COLOR_VINCULO['Docente']).toBe('#04B2B5');
+    expect(Object.values(COLOR_GENERO)).not.toContain(COLOR_VINCULO['Docente']);
+    // El operador de relleno tal como jsPDF lo escribe para ese color debe estar en la página de las gráficas.
+    const muestra = new jsPDF();
+    muestra.setFillColor('#04B2B5');
+    const operador = pagina(muestra, 1).split('\n').pop()!;
+    expect(operador).toMatch(/rg$/);
+    expect(pagina(crear(), 1)).toContain(operador);
+    const sinDocente = reporte(NOMBRES, { porVinculo: [{ vinculo: 'Estudiante', inscritos: 1, atenciones: 1 }] });
+    expect(pagina(crear(sinDocente), 1)).not.toContain(operador);
   });
 
   it('textoSeguro conserva tildes, ñ y comillas, normaliza espacios especiales y sustituye lo que la fuente no tiene', () => {

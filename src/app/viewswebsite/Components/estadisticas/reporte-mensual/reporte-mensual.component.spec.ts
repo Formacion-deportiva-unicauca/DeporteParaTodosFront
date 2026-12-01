@@ -404,7 +404,10 @@ describe('ReporteMensualComponent', () => {
   it('colores fijos por categoría, los del manual, y porcentajes del vínculo con un decimal', () => {
     crear();
     expect(component.coloresGenero).toEqual([{ name: 'Hombres', value: COLOR_GENERO['Hombres'] }, { name: 'Mujeres', value: COLOR_GENERO['Mujeres'] }]);
-    expect(component.coloresVinculo).toEqual([{ name: 'Estudiante', value: '#001282' }, { name: 'Docente', value: '#0051C6' }]);
+    expect(component.coloresVinculo).toEqual([{ name: 'Estudiante', value: '#001282' }, { name: 'Docente', value: '#04B2B5' }]);
+    // Docente (teal) no comparte color con Hombres (azul), tampoco en lo que se pinta.
+    const muestras = qa('.resumen-vinculo .muestra').map(m => getComputedStyle(m).backgroundColor);
+    expect(muestras[1]).toBe('rgb(4, 178, 181)');
     expect(getComputedStyle(q('.leyenda .muestra.hombres')).backgroundColor).toBe('rgb(0, 81, 198)');
     expect(q('.resumen-vinculo').textContent).toContain('Estudiante: 80 (7,3 %)');
   });

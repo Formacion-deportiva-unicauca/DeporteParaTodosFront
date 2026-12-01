@@ -12,7 +12,7 @@ export const COLOR_GENERO: Record<string, string> = {
 
 export const COLOR_VINCULO: Record<string, string> = {
   Estudiante: AZUL_INSTITUCIONAL,
-  Docente: '#0051C6',
+  Docente: '#04B2B5',
   Administrativo: '#249337',
   Contratista: '#4C19AF',
   Funcionarios: '#4C19AF',
