@@ -130,6 +130,8 @@
   margin-top: 0.25rem; padding-top: 0.75rem; border-top: 1px solid #e3e3ea;
 }
 .badge-inscripciones { background: var(--color-tonal-95); color: var(--color-primario); }
+.pie-curso .badge-inscripciones { align-self: center; }
+.pie-curso .ver-info { margin-left: auto; }
 .badge-inscripciones[data-estado="CERRADO"] { background: var(--color-error-contenedor); color: var(--color-sobre-error-contenedor); }
 .badge-inscripciones[data-estado="SIN_GRUPOS"] { background: #ececec; color: var(--color-neutro-texto); }
 
