@@ -308,6 +308,112 @@ describe('CursosDeportivosComponent', () => {
     });
   });
 
+  describe('catálogo del Alumno: todos los cursos, por estado de inscripciones', () => {
+    const curso = (nombre: string, estado: string, extra: Record<string, unknown> = {}): any =>
+      ({ ...mockCurso, nombre, deporte: 'Deporte', categoriaCurso: 'Recreativo', descripcion: 'd', estadoInscripciones: estado, publico: 'MIXTO', ...extra });
+    // Llegan mezclados a propósito: el orden lo pone la pantalla.
+    const catalogo = (): any[] => [
+      curso('Sin grupos A', 'SIN_GRUPOS'),
+      curso('Cerrado A', 'CERRADO'),
+      curso('Abierto A', 'ABIERTO'),
+      curso('Cerrado B', 'CERRADO'),
+      curso('Abierto B', 'ABIERTO'),
+    ];
+    const el = (): HTMLElement => fixture.nativeElement;
+    const qa = (s: string): HTMLElement[] => Array.from(el().querySelectorAll(s)) as HTMLElement[];
+    const cargarComo = (rol: string, cursos: any[] = catalogo()): void => {
+      cursoSpy.getCursos.and.returnValue(of(cursos.map(c => ({ ...c })) as any));
+      cursoSpy.getTodosCursosDeCategoria.and.returnValue(of(cursos.map(c => ({ ...c })) as any));
+      perfilSubject.next(rol);
+      fixture.detectChanges();
+    };
+    const tarjeta = (nombre: string): HTMLElement =>
+      qa('.tarjeta-curso').find(t => t.querySelector('.nombre-curso')?.textContent?.trim() === nombre)!;
+    const pie = (nombre: string): HTMLElement => tarjeta(nombre).querySelector('.pie-curso') as HTMLElement;
+
+    it('lista los cursos en tres secciones, en el orden abiertos, cerrados y próximamente', () => {
+      cargarComo('Alumno');
+      expect(qa('.titulo-grupo').map(t => t.textContent?.trim())).toEqual(['Con inscripciones abiertas', 'Inscripciones cerradas', 'Próximamente']);
+      const porSeccion = qa('.seccion-catalogo').map(s => Array.from(s.querySelectorAll('.nombre-curso')).map(n => n.textContent?.trim()));
+      expect(porSeccion).toEqual([['Abierto A', 'Abierto B'], ['Cerrado A', 'Cerrado B'], ['Sin grupos A']]);
+      expect(qa('.tarjeta-curso').length).toBe(5);
+    });
+
+    it('cursos abiertos: botón "Inscribirme" activo que lleva a los grupos del curso', () => {
+      cargarComo('Alumno');
+      const boton = pie('Abierto A').querySelector('.btn-principal') as HTMLButtonElement;
+      expect(boton.textContent?.trim()).toBe('Inscribirme');
+      expect(boton.disabled).toBeFalse();
+      boton.click();
+      expect(routerSpy.navigate).toHaveBeenCalledWith(['/list-grupos', 'Recreativo', 'Abierto A']);
+    });
+
+    it('cursos con todos los grupos cerrados: botón deshabilitado "Inscripciones cerradas" que no navega', () => {
+      cargarComo('Alumno');
+      const boton = pie('Cerrado A').querySelector('.btn-principal') as HTMLButtonElement;
+      expect(boton.textContent?.trim()).toBe('Inscripciones cerradas');
+      expect(boton.disabled).toBeTrue();
+      routerSpy.navigate.calls.reset();
+      boton.click();
+      expect(routerSpy.navigate).not.toHaveBeenCalled();
+      expect(pie('Cerrado A').textContent).not.toContain('Inscribirme');
+    });
+
+    it('cursos sin grupos: etiqueta "Próximamente" y ningún botón de inscripción', () => {
+      cargarComo('Alumno');
+      expect(pie('Sin grupos A').querySelector('.btn-principal')).toBeNull();
+      expect(pie('Sin grupos A').querySelector('.badge-inscripciones')?.textContent?.trim()).toBe('Próximamente');
+    });
+
+    it('un curso con grupos abiertos y cerrados llega como ABIERTO: va en la primera sección con "Inscribirme"', () => {
+      // El backend lo calcula: basta un grupo abierto para que el curso sea ABIERTO.
+      cargarComo('Alumno', [curso('Mixto', 'ABIERTO'), curso('Cerrado', 'CERRADO')]);
+      const primera = qa('.seccion-catalogo')[0];
+      expect(primera.querySelector('.titulo-grupo')?.textContent?.trim()).toBe('Con inscripciones abiertas');
+      expect(Array.from(primera.querySelectorAll('.nombre-curso')).map(n => n.textContent?.trim())).toEqual(['Mixto']);
+      expect(pie('Mixto').querySelector('.btn-principal')?.textContent?.trim()).toBe('Inscribirme');
+    });
+
+    it('las secciones vacías no se muestran', () => {
+      cargarComo('Alumno', [curso('Solo cerrado', 'CERRADO')]);
+      expect(qa('.titulo-grupo').map(t => t.textContent?.trim())).toEqual(['Inscripciones cerradas']);
+    });
+
+    it('la búsqueda se aplica dentro de las secciones y conserva el orden', () => {
+      cargarComo('Alumno');
+      component.cambiarBusqueda('cerrado');
+      fixture.detectChanges();
+      expect(qa('.titulo-grupo').map(t => t.textContent?.trim())).toEqual(['Inscripciones cerradas']);
+      expect(qa('.tarjeta-curso').length).toBe(2);
+      component.cambiarBusqueda('');
+      fixture.detectChanges();
+      expect(qa('.titulo-grupo').length).toBe(3);
+    });
+
+    it('en la categoría Seleccionado no se ofrece inscribirse aunque tenga grupos abiertos', () => {
+      component.titulo = 'Seleccionado';
+      cargarComo('Alumno', [curso('Selección de fútbol', 'ABIERTO', { categoriaCurso: 'Seleccionado' })]);
+      expect(pie('Selección de fútbol').querySelector('.btn-principal')).toBeNull();
+    });
+
+    it('el Coordinador y el Instructor siguen viendo una sola lista, sin títulos y con la etiqueta de estado de siempre', () => {
+      for (const rol of ['Coordinador', 'Instructor']) {
+        cargarComo(rol);
+        expect(qa('.titulo-grupo').length).withContext(rol).toBe(0);
+        expect(qa('.seccion-catalogo').length).withContext(rol).toBe(1);
+        expect(qa('.nombre-curso').map(n => n.textContent?.trim())).withContext(rol)
+          .toEqual(['Sin grupos A', 'Cerrado A', 'Abierto A', 'Cerrado B', 'Abierto B']);
+        expect(qa('.btn-inscribirme, .pie-curso .btn-principal').length).withContext(rol).toBe(0);
+        expect(pie('Sin grupos A').querySelector('.badge-inscripciones')?.textContent?.trim()).withContext(rol).toBe('Sin grupos');
+      }
+    });
+
+    it('el contador de cursos visibles cuenta todas las secciones', () => {
+      cargarComo('Alumno');
+      expect(el().querySelector('.contador-visibles')?.textContent?.trim()).toBe('5 de 5 cursos visibles');
+    });
+  });
+
   describe('público del curso', () => {
     const cursosConPublico = [
       { ...mockCurso, nombre: 'ParaEstudiantes', publico: 'ESTUDIANTE' },
