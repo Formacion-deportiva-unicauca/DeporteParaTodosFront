@@ -40,6 +40,9 @@
 .btn-principal:focus-visible, .volver:focus-visible,
 .ver-info:focus-visible, .abrir-grupos:focus-visible { outline: 3px solid var(--color-terciario); outline-offset: 2px; }
 .btn-principal mat-icon { width: 20px; height: 20px; font-size: 20px; }
+.btn-principal:disabled { border-color: #c9c9d1; background: #ececec; color: var(--color-neutro-texto); cursor: not-allowed; }
+.titulo-grupo { margin: 0 0 0.75rem; font-family: var(--fuente-titulos); font-size: var(--texto-h6); font-weight: 700; color: var(--color-primario); }
+.seccion-catalogo + .seccion-catalogo { margin-top: 2rem; }
 
 .eyebrow { display: block; font-size: var(--texto-overline); font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-neutro-texto); }
 
@@ -127,6 +130,8 @@
   margin-top: 0.25rem; padding-top: 0.75rem; border-top: 1px solid #e3e3ea;
 }
 .badge-inscripciones { background: var(--color-tonal-95); color: var(--color-primario); }
+.pie-curso .badge-inscripciones { align-self: center; }
+.pie-curso .ver-info { margin-left: auto; }
 .badge-inscripciones[data-estado="CERRADO"] { background: var(--color-error-contenedor); color: var(--color-sobre-error-contenedor); }
 .badge-inscripciones[data-estado="SIN_GRUPOS"] { background: #ececec; color: var(--color-neutro-texto); }
 

@@ -69,9 +69,16 @@
       No se pudieron cargar los cursos. Revise su conexión e intente de nuevo.
     </p>
 
-    <div class="rejilla-cursos" [attr.aria-busy]="carga.cargando">
-      <app-esqueleto *ngIf="carga.cargando" forma="tarjeta" [cantidad]="3" etiqueta="Cargando cursos…"></app-esqueleto>
-      <mat-card class="tarjeta-curso" *ngFor="let item of cursosVisibles">
+    <div class="rejilla-cursos" *ngIf="carga.cargando" aria-busy="true">
+      <app-esqueleto forma="tarjeta" [cantidad]="3" etiqueta="Cargando cursos…"></app-esqueleto>
+    </div>
+
+    <!-- El Alumno ve tres secciones (abiertos, cerrados, próximamente); los demás roles, una sola lista sin títulos. -->
+    <section class="seccion-catalogo" *ngFor="let seccion of secciones; trackBy: porClave"
+      [attr.aria-labelledby]="seccion.titulo ? 'seccion-' + seccion.clave : null">
+      <h3 class="titulo-grupo" *ngIf="seccion.titulo" [id]="'seccion-' + seccion.clave">{{ seccion.titulo }}</h3>
+      <div class="rejilla-cursos" [attr.aria-busy]="carga.cargando">
+      <mat-card class="tarjeta-curso" *ngFor="let item of seccion.cursos">
         <div class="imagen-curso">
           <button type="button" class="abrir-grupos" (click)="gruposCurso(item.categoriaCurso, item.nombre)"
             [attr.aria-label]="'Ver los grupos del curso ' + item.nombre">
@@ -121,15 +128,35 @@
           <span class="badge-publico">Dirigido a: {{ textoPublico(item.publico) }}</span>
 
           <div class="pie-curso">
-            <span class="badge-inscripciones" [attr.data-estado]="item.estadoInscripciones">
-              {{ textoEstadoInscripciones(item.estadoInscripciones) }}
-            </span>
+            <ng-container *ngIf="esAlumno; else estadoDelCurso">
+              <!-- Inscribirme lleva a los grupos del curso: allí se elige grupo y se ve el estado de cada uno. -->
+              <button type="button" class="btn-principal" *ngIf="seccion.clave === 'ABIERTO' && puedeInscribirse(item); else sinBoton"
+                [attr.aria-label]="'Inscribirme en el curso ' + item.nombre" (click)="gruposCurso(item.categoriaCurso, item.nombre)">
+                Inscribirme
+              </button>
+              <ng-template #sinBoton>
+                <button type="button" class="btn-principal" *ngIf="seccion.clave === 'CERRADO'; else etiquetaSinBoton" disabled>
+                  Inscripciones cerradas
+                </button>
+                <ng-template #etiquetaSinBoton>
+                  <span class="badge-inscripciones" [attr.data-estado]="seccion.clave">
+                    {{ seccion.clave === 'SIN_GRUPOS' ? 'Próximamente' : textoEstadoInscripciones(item.estadoInscripciones) }}
+                  </span>
+                </ng-template>
+              </ng-template>
+            </ng-container>
+            <ng-template #estadoDelCurso>
+              <span class="badge-inscripciones" [attr.data-estado]="item.estadoInscripciones">
+                {{ textoEstadoInscripciones(item.estadoInscripciones) }}
+              </span>
+            </ng-template>
             <button type="button" class="ver-info" (click)="verInformacion(item)">
               Ver información <mat-icon aria-hidden="true">arrow_forward</mat-icon>
             </button>
           </div>
         </div>
       </mat-card>
-    </div>
+      </div>
+    </section>
   </div>
 </app-sidenav>

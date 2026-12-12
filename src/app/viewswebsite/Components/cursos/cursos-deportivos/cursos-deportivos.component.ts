@@ -18,7 +18,8 @@ import { IconoEngranajeComponent } from 'src/app/shared/icono-engranaje/icono-en
 import { CursoDTO } from 'src/app/Models/DTOs/curso-dto';
 import { CategoriaDTO } from 'src/app/Models/DTOs/categoria-dto';
 import { CategoriaService } from 'src/app/services/categoria.service';
-import { claseEstadoInscripciones, textoEstadoInscripciones } from 'src/app/shared/estado-inscripciones';
+import { claseEstadoInscripciones, seccionesDeCatalogo, textoEstadoInscripciones } from 'src/app/shared/estado-inscripciones';
+import { puedeInscribirse } from 'src/app/shared/puede-inscribirse';
 import { FILTROS_PUBLICO, FiltroPublico, etiquetaPublico, filtrarPorPublico } from 'src/app/shared/publico-curso';
 import { PerfilService } from 'src/app/services/perfil.service';
 import { CursodeportivoService } from 'src/app/services/cursodeportivo.service';
@@ -30,6 +31,13 @@ import { MatSnackBarModule } from '@angular/material/snack-bar';
 import { NotificacionService } from 'src/app/shared/notificacion/notificacion.service';
 import { CargaLista } from 'src/app/shared/carga-lista';
 import { EsqueletoComponent } from 'src/app/shared/esqueleto/esqueleto.component';
+
+/** Bloque de tarjetas del catálogo; `titulo` null = lista única sin encabezado. */
+interface SeccionVista {
+  clave: string;
+  titulo: string | null;
+  cursos: CursoDTO[];
+}
 
 @Component({
   selector: 'app-cursos-deportivos',
@@ -109,6 +117,45 @@ export class CursosDeportivosComponent implements OnInit {
     const texto = normalizar(this.busqueda);
     return filtrarPorPublico(this.cursos, this.filtroPublico)
       .filter(c => !texto || normalizar(c.nombre).includes(texto) || normalizar(c.deporte).includes(texto));
+  }
+
+  /** El Alumno ve todos los cursos que le corresponden, agrupados por estado de inscripciones. */
+  get esAlumno(): boolean {
+    return this.perfil === 'Alumno';
+  }
+
+  /** ¿Se ofrece "Inscribirme" en este curso? Misma regla que la lista de grupos (curso activo, con inscripciones abiertas, no Seleccionado). */
+  puedeInscribirse(curso: CursoDTO): boolean {
+    return puedeInscribirse(curso, this.titulo);
+  }
+
+  private memoSecciones?: {
+    cursos: CursoDTO[]; cantidad: number; busqueda: string; filtro: FiltroPublico; perfil?: string; secciones: SeccionVista[];
+  };
+
+  /**
+   * Lo que se pinta: el Alumno ve las secciones ABIERTO → CERRADO → SIN_GRUPOS (las vacías no salen); los demás roles, una sola
+   * lista sin títulos y en el orden recibido. Se devuelve el mismo arreglo mientras no cambien los datos, porque la plantilla
+   * lo compara por identidad.
+   */
+  get secciones(): SeccionVista[] {
+    const m = this.memoSecciones;
+    if (m && m.cursos === this.cursos && m.cantidad === this.cursos.length && m.busqueda === this.busqueda
+      && m.filtro === this.filtroPublico && m.perfil === this.perfil) {
+      return m.secciones;
+    }
+    const visibles = this.cursosVisibles;
+    const secciones: SeccionVista[] = this.esAlumno
+      ? seccionesDeCatalogo(visibles)
+      : (visibles.length ? [{ clave: 'TODOS', titulo: null, cursos: visibles }] : []);
+    this.memoSecciones = {
+      cursos: this.cursos, cantidad: this.cursos.length, busqueda: this.busqueda, filtro: this.filtroPublico, perfil: this.perfil, secciones,
+    };
+    return secciones;
+  }
+
+  porClave(_indice: number, seccion: SeccionVista): string {
+    return seccion.clave;
   }
 
   get cursosConInscripciones(): number {
