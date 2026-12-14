@@ -172,16 +172,19 @@ export class FormCursoDeportiviComponent implements OnInit {
   }
 
   private crearCurso(): void {
-    /**
-     * TODO: Al crear un curso deportivo se requiere que si el deporte no se encuentra en el listado, el usuario pueda ingresar el nombre del nuevo deporte.
-     *       Actualmente el sistema esta generando un error por violación de llave foranea. Esto se debe solucionar.
-     */
-    if(!this.ValidarExistenciaDeporte(this.curso.deporte)){
-      const nuevoDeporte: DeporteDTO={nombre: this.curso.deporte}
-      this.deporteServise.crearDeporte(nuevoDeporte).subscribe(
-        (response)=>{response;}
-      );
+    if (this.ValidarExistenciaDeporte(this.curso.deporte)) {
+      this.guardarCursoNuevo();
+      return;
     }
+    // La línea debe existir antes que el curso (llave foránea). Si no se pudo crear, el guardado del curso lo reporta.
+    const nuevoDeporte: DeporteDTO = { nombre: this.curso.deporte };
+    this.deporteServise.crearDeporte(nuevoDeporte).subscribe({
+      next: () => this.guardarCursoNuevo(),
+      error: () => this.guardarCursoNuevo(),
+    });
+  }
+
+  private guardarCursoNuevo(): void {
     if (this.selectedFile) {
       this.imagenService.postImagen(this.selectedFile).subscribe({
         next: (imagenResponse) => this.cursodeportivoserce.crearCurso(this.construirCurso(imagenResponse.id)).subscribe({

@@ -110,25 +110,17 @@ describe('InformacinInstructorComponent — rol Instructor', () => {
       expect(component['instructorService'].getInstructor).toHaveBeenCalledWith('1061700114');
     });
 
-    it('carga el nombre completo y el código al entrar a la vista', () => {
+    it('carga el nombre completo al entrar a la vista', () => {
       expect(component.nombreInstructor).toBe('Luis Alexis Mendez Rojas');
-      expect(component.codigoInstructor).toBe('1061700114');
       expect(component.cargandoPerfil).toBeFalse();
     });
 
-    it('muestra nombre, código y el rol en el bloque "Tu información"', () => {
+    it('muestra nombre y rol, sin la identificación (solo la ve el Coordinador)', () => {
       const texto = (fixture.nativeElement as HTMLElement).querySelector('.info-text')!.textContent!;
       expect(texto).toContain('Luis Alexis Mendez Rojas');
-      expect(texto).toContain('1061700114');
       expect(texto).toContain('Instructor');
-    });
-
-    it('usa el id de la sesión como código si el backend no lo devuelve', () => {
-      (component['instructorService'].getInstructor as jasmine.Spy).and.returnValue(
-        of({ id: '', nombre: 'Luis Alexis Mendez Rojas', correo: 'a@b.co', imagen: 0, tipoId: 'CC', sexo: 'M', rol: 'Instructor' }),
-      );
-      component.cargarInfoInstructor();
-      expect(component.codigoInstructor).toBe('1061700114');
+      expect(texto).not.toContain('1061700114');
+      expect(texto).not.toContain('Código');
     });
 
     it('sin dpt_perfil_id no llama al backend y muestra "No disponible"', () => {
@@ -138,7 +130,6 @@ describe('InformacinInstructorComponent — rol Instructor', () => {
       fixture.detectChanges();
       expect(component['instructorService'].getInstructor).not.toHaveBeenCalled();
       expect(component.nombreInstructor).toBeNull();
-      expect(component.codigoInstructor).toBeNull();
       const texto = (fixture.nativeElement as HTMLElement).querySelector('.info-text')!.textContent!;
       expect(texto).toContain('No disponible');
     });
@@ -280,11 +271,11 @@ describe('InformacinInstructorComponent › diseño de la vista', () => {
     expect(router.navigate).toHaveBeenCalledWith(['/home']);
   });
 
-  it('la tarjeta de datos muestra avatar con iniciales, nombre, código y rol', async () => {
+  it('la tarjeta de datos muestra avatar con iniciales, nombre y rol, sin la identificación', async () => {
     await montar('Instructor', [mockGrupo]);
     expect(q('.avatar').textContent?.trim()).toBe('LA');
     expect(q('.nombre').textContent?.trim()).toBe('Luis Alexis Mendez Rojas');
-    expect(q('.datos').textContent).toContain('1061700114');
+    expect(q('.datos').textContent).not.toContain('1061700114');
     expect(q('.datos').textContent).toContain('Instructor');
   });
 

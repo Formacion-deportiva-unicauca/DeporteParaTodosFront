@@ -365,4 +365,17 @@ describe('FormCursoDeportiviComponent › experiencia de usuario', () => {
       expect(guardar().textContent).toContain('Crear curso');
     });
   });
+
+  it('una línea nueva se crea antes de guardar el curso', () => {
+    const deportes = TestBed.inject(DeporteService) as jasmine.SpyObj<DeporteService>;
+    const creada = new Subject<{ nombre: string }>();
+    deportes.crearDeporte.and.returnValue(creada);
+    Object.assign(component.curso, { nombre: 'Judo basico', deporte: 'Judo', descripcion: 'Curso de prueba' });
+
+    component['crearCurso']();
+    expect(cursos.crearCurso).not.toHaveBeenCalled();
+
+    creada.next({ nombre: 'Judo' });
+    expect(cursos.crearCurso).toHaveBeenCalledTimes(1);
+  });
 });

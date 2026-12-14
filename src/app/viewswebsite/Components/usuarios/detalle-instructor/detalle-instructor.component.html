@@ -47,6 +47,10 @@
                 <td>{{ instructor?.correo ?? 'No disponible' }}</td>
               </tr>
               <tr>
+                <th scope="row">Líneas deportivas:</th>
+                <td>{{ instructor?.lineas?.length ? instructor?.lineas?.join(', ') : 'Sin línea' }}</td>
+              </tr>
+              <tr>
                 <th scope="row">Rol:</th>
                 <td>Instructor</td>
               </tr>

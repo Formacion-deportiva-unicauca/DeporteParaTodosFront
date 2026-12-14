@@ -1,4 +1,5 @@
 .identificacion { margin-bottom: 1rem; }
+.rotulo-lineas { margin: 0.5rem 0; font-size: var(--texto-caption); font-weight: 600; }
 /* El motivo del error usa el naranja del lineamiento (contenedor de error), nunca rojo. */
 .aviso-error { background: var(--color-error-contenedor); color: var(--color-sobre-error-contenedor); }
 .aviso-error mat-icon { color: var(--color-error-texto); }

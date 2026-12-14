@@ -34,7 +34,6 @@ export class InformacinInstructorComponent implements OnInit, OnDestroy {
   grupos: MiGrupoInstructorDTO[] = [];
   cargandoPerfil = false;
   nombreInstructor: string | null = null;
-  codigoInstructor: string | null = null;
   private perfilSub: Subscription = Subscription.EMPTY;
 
   constructor(
@@ -62,14 +61,12 @@ export class InformacinInstructorComponent implements OnInit, OnDestroy {
   cargarInfoInstructor(): void {
     const id = sessionStorage.getItem('dpt_perfil_id');
     this.nombreInstructor = null;
-    this.codigoInstructor = null;
     if (!id) return;
 
     this.cargandoPerfil = true;
     this.instructorService.getInstructor(id).subscribe({
       next: instructor => {
         this.nombreInstructor = instructor?.nombre ?? null;
-        this.codigoInstructor = instructor?.id ? instructor.id : id;
         this.cargandoPerfil = false;
       },
       error: () => {

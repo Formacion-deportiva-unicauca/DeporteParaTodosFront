@@ -118,8 +118,8 @@
       <div class="dlg-seccion-cabecera">
         <span class="dlg-paso" aria-hidden="true">{{ isInscribirMode ? 3 : 2 }}</span>
         <div>
-          <h3 id="sec-institucional" class="dlg-seccion-titulo">Información institucional</h3>
-          <p class="dlg-seccion-ayuda">Vinculación con la Universidad del Cauca.</p>
+          <h3 id="sec-institucional" class="dlg-seccion-titulo">{{ esInstructor ? 'Líneas deportivas' : 'Información institucional' }}</h3>
+          <p class="dlg-seccion-ayuda">{{ esInstructor ? 'Seleccione al menos una línea que pueda dictar.&nbsp;*' : 'Vinculación con la Universidad del Cauca.' }}</p>
         </div>
       </div>
       <div class="dlg-rejilla">
@@ -161,6 +161,11 @@
           <input matInput placeholder="Dependencia, oficina o unidad" [(ngModel)]="perfil.dependencia" name="dependencia" maxlength="150" required />
         </mat-form-field>
 
+        <mat-chip-listbox *ngIf="esInstructor" class="dlg-ancho-completo chips-lineas" multiple aria-label="Líneas deportivas"
+                          [(ngModel)]="perfil.lineas" name="lineas">
+          <mat-chip-option *ngFor="let linea of lineas" [value]="linea">{{ linea }}</mat-chip-option>
+        </mat-chip-listbox>
+
         <!-- Instructor: rol fijo, sin select -->
         <div *ngIf="esInstructor" class="tipo-fijo dlg-ancho-completo">
           <span class="badge bg-primary">Rol: Instructor · Tipo: Docente</span>
@@ -175,7 +180,7 @@
 
   <mat-dialog-actions class="dlg-pie">
     <button mat-button type="button" class="cancelar" (click)="onCancel()">Cancelar</button>
-    <button mat-button class="aceptar" type="submit" [disabled]="!inscripcionForm.form.valid">
+    <button mat-button class="aceptar" type="submit" [disabled]="!inscripcionForm.form.valid || faltanLineas">
       <mat-icon aria-hidden="true">{{ isEditing ? 'check_circle_outline' : 'add' }}</mat-icon>
       {{ isInscribirMode ? 'Registrar e inscribir' : isEditing ? 'Guardar cambios' : 'Aceptar' }}
     </button>

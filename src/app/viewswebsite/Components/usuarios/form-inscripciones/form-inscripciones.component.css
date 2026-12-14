@@ -45,3 +45,4 @@
   .search-row { flex-direction: column; align-items: stretch; }
   .btn-buscar { justify-content: center; }
 }
+.chips-lineas { margin-bottom: 0.75rem; }

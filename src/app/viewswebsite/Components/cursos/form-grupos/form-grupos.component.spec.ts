@@ -613,4 +613,50 @@ describe('FormGruposComponent', () => {
       expect((campo.componentInstance as MatFormField).subscriptSizing).toBe('dynamic');
     }
   });
+
+  describe('instructores por línea deportiva', () => {
+    const lista = [
+      { id: 'inst-1', nombre: 'Uno', correo: '', sexo: 'F', lineas: ['Judo'] },
+      { id: 'inst-2', nombre: 'Dos', correo: '', sexo: 'M', lineas: ['Natación'] },
+      { id: 'inst-3', nombre: 'Tres', correo: '', sexo: 'M', lineas: [] },
+      { id: 'inst-4', nombre: 'Cuatro', correo: '', sexo: 'F' },
+    ];
+    const visibles = () => component.instructoresVisibles.map(i => i.id);
+
+    function abrir(deporte: string | undefined): void {
+      cursoServiceSpy.getCurso.and.returnValue(of({ nombre: 'Avanzado', deporte } as any));
+      instructorServiceSpy.getInstructores.and.returnValue(of(lista));
+      component.ngOnInit();
+    }
+
+    it('lista los de la línea del curso (sin tildes ni mayúsculas) y el ya asignado', () => {
+      abrir('natacion');
+      expect(visibles()).toEqual(['inst-1', 'inst-2']);
+      expect(component.sinCoincidencias).toBeFalse();
+    });
+
+    it('el asignado originalmente sigue visible después de elegir otro', () => {
+      abrir('Natación');
+      component.grupo.idInstructor = 'inst-2';
+      expect(visibles()).toEqual(['inst-1', 'inst-2']);
+    });
+
+    it('con "Mostrar todos" aparecen también los de otra línea y los que no tienen', () => {
+      abrir('Natación');
+      component.mostrarTodos = true;
+      expect(visibles()).toEqual(['inst-1', 'inst-2', 'inst-3', 'inst-4']);
+    });
+
+    it('si nadie tiene la línea se muestran todos y se avisa', () => {
+      abrir('Ajedrez');
+      expect(component.sinCoincidencias).toBeTrue();
+      expect(visibles()).toEqual(['inst-1', 'inst-2', 'inst-3', 'inst-4']);
+    });
+
+    it('sin línea conocida del curso no filtra', () => {
+      abrir(undefined);
+      expect(component.sinCoincidencias).toBeFalse();
+      expect(visibles().length).toBe(4);
+    });
+  });
 });

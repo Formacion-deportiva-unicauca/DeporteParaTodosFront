@@ -20,6 +20,8 @@ import { MatDatepickerModule } from '@angular/material/datepicker';
 import { InstructorDTO } from 'src/app/Models/DTOs/instructor-dto';
 import { InstructorServisce } from 'src/app/services/instructor.service';
 import { NotificacionService } from 'src/app/shared/notificacion/notificacion.service';
+import { MatSlideToggleModule } from '@angular/material/slide-toggle';
+import { dictaLinea } from 'src/app/shared/lineas-deportivas';
 
 type CampoFecha = 'fechaCreacion' | 'fechaFinalizacion' | 'fechaInscripcionApertura' | 'fechaIncripcionCierre';
 
@@ -35,6 +37,7 @@ type CampoFecha = 'fechaCreacion' | 'fechaFinalizacion' | 'fechaInscripcionApert
     MatIconModule,
     MatDialogModule,
     MatSelectModule,
+    MatSlideToggleModule,
     MatButtonModule,
     MatDatepickerModule,
     MatNativeDateModule,
@@ -58,6 +61,10 @@ export class FormGruposComponent implements OnInit, OnDestroy {
   // BUG 1 FIX: any[] porque el backend devuelve estructura plana {id, nombre, ...}
   // distinta a lo que define InstructorDTO { inst_codigo, perfil: {...} }
   instructores: any[] = [];
+  /** Línea deportiva del curso; null mientras no se conozca (entonces no se filtra). */
+  lineaCurso: string | null = null;
+  mostrarTodos = false;
+  private idInstructorOriginal: string | null = null;
   errorServidor: string | null = null;
   readonly mensajeFechaNoBorrable = 'Esta fecha no se puede borrar; cámbiala por otra';
   // Valores con los que se abrió el diálogo en edición (referencia para no permitir vaciarlas)
@@ -110,12 +117,30 @@ export class FormGruposComponent implements OnInit, OnDestroy {
       this.isEditing = true;
       this.loadGrupo(this.categoriaGrupo, this.cursoGrupo, this.data.anio, this.data.iterable);
     }
+    this.cursoService.getCurso(this.data.categoria, this.data.curso).subscribe({
+      next: curso => (this.lineaCurso = curso?.deporte || null),
+      error: () => (this.lineaCurso = null),
+    });
 //obteniendo instructoress
     this.instructorService.getInstructores().subscribe(
       (response) => {
         this.instructores = response;
       }
     );
+  }
+
+  /** Nadie dicta la línea del curso: se listan todos para no dejar el selector vacío. */
+  get sinCoincidencias(): boolean {
+    const linea = this.lineaCurso;
+    return !!linea && this.instructores.length > 0 && !this.instructores.some(i => dictaLinea(i, linea));
+  }
+
+  get instructoresVisibles(): any[] {
+    const linea = this.lineaCurso;
+    if (!linea || this.mostrarTodos || this.sinCoincidencias) return this.instructores;
+    // El asignado (el original y el elegido ahora) sigue visible aunque sea de otra línea.
+    return this.instructores.filter(i =>
+      dictaLinea(i, linea) || i.id === this.grupo.idInstructor || i.id === this.idInstructorOriginal);
   }
 
   private loadGrupo(categoriaGrupo: string, cursoGrupo: string, anio: number, iterable: number): void {
@@ -128,6 +153,7 @@ export class FormGruposComponent implements OnInit, OnDestroy {
           fechaInscripcionApertura: this.soloFecha(grupotemp.fechaInscripcionApertura),
           fechaIncripcionCierre: this.soloFecha(grupotemp.fechaIncripcionCierre),
         };
+        this.idInstructorOriginal = grupotemp.idInstructor || null;
         this.sincronizarFechasDate();
         this.fechasOriginales = {
           fechaCreacion: this.grupo.fechaCreacion!,

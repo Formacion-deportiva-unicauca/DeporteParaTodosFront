@@ -268,7 +268,7 @@ describe('ListaInstructoresComponent', () => {
       botonEditar('Juan Pérez').click();
       expect(abrir).toHaveBeenCalledWith(
         FormInstructorComponent,
-        jasmine.objectContaining({ data: { id: '2002', nombre: 'Juan Pérez', correo: 'juan.perez@unicauca.edu.co' } }),
+        jasmine.objectContaining({ data: { id: '2002', nombre: 'Juan Pérez', correo: 'juan.perez@unicauca.edu.co', lineas: undefined } }),
       );
     });
 

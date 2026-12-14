@@ -251,7 +251,7 @@ describe('DetalleInstructorComponent', () => {
       expect(botonEditar()!.textContent?.trim()).toBe('Editar');
       expect(abrir).toHaveBeenCalledWith(
         FormInstructorComponent,
-        jasmine.objectContaining({ data: { id: 'INS01', nombre: 'Katerinn Arcos Daza', correo: 'kate@unicauca.edu.co' } }),
+        jasmine.objectContaining({ data: { id: 'INS01', nombre: 'Katerinn Arcos Daza', correo: 'kate@unicauca.edu.co', lineas: undefined } }),
       );
     });
 

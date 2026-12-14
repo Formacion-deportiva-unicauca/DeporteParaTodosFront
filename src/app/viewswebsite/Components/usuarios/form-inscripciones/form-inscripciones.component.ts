@@ -15,6 +15,8 @@ import { PerfilDTO } from 'src/app/Models/DTOs/perfil-tdo';
 import { AlumnoService } from 'src/app/services/alumno.service';
 import { AlumnoDTO } from 'src/app/Models/DTOs/alumno-dto';
 import { CatalogoService } from 'src/app/services/catalogo.service';
+import { DeporteService } from 'src/app/services/deporte.service';
+import { MatChipsModule } from '@angular/material/chips';
 import { Subscription } from 'rxjs';
 import {
   TIPOS_VINCULO,
@@ -37,6 +39,7 @@ type EstadoBusqueda = 'busqueda' | 'encontrado' | 'no_encontrado' | 'rol_invalid
     MatFormFieldModule,
     MatCardModule,
     MatIconModule,
+    MatChipsModule,
     FormsModule,
     MatDialogModule
   ],
@@ -58,6 +61,8 @@ export class FormInscripcionesComponent implements OnInit, OnDestroy {
   /** Error al registrar al deportista; el diálogo queda abierto con lo escrito. */
   errorRegistro: string | null = null;
   private programasSub = Subscription.EMPTY;
+  /** Catálogo de líneas deportivas (solo para registrar instructores). */
+  lineas: string[] = [];
 
   estado: EstadoBusqueda = 'busqueda';
   correoBusqueda = '';
@@ -78,6 +83,7 @@ export class FormInscripcionesComponent implements OnInit, OnDestroy {
     alumnoCodigo: '',
     programa: '',
     dependencia: '',
+    lineas: [],
   }
 
   constructor(
@@ -85,6 +91,7 @@ export class FormInscripcionesComponent implements OnInit, OnDestroy {
     private perfilService: PerfilService,
     private alumnoService: AlumnoService,
     private catalogoService: CatalogoService,
+    private deporteService: DeporteService,
     @Optional() private dialogref: MatDialogRef<FormInscripcionesComponent> | null,
     @Optional() @Inject(MAT_DIALOG_DATA) public dialogData: {
       rol?: 'Estudiante' | 'Instructor',
@@ -107,6 +114,12 @@ export class FormInscripcionesComponent implements OnInit, OnDestroy {
       this.isInscribirMode = true;
       this.estado = 'busqueda';
     }
+    if (!this.isEditing && this.esInstructor) {
+      this.deporteService.getDeportes().subscribe({
+        next: deportes => (this.lineas = deportes.map(d => d.nombre).sort((a, b) => a.localeCompare(b, 'es'))),
+        error: () => (this.errorCatalogo = 'No se pudieron cargar las líneas deportivas.'),
+      });
+    }
     if (!this.isEditing && !this.esInstructor) {
       this.catalogoService.getFacultades().subscribe({
         next: facultades => (this.facultades = facultades),
@@ -119,9 +132,13 @@ export class FormInscripcionesComponent implements OnInit, OnDestroy {
     this.programasSub.unsubscribe();
   }
 
-  // El Instructor se registra con el código y sin facultad, programa ni dependencia (no cambia).
+  // El Instructor no tiene código institucional ni facultad, programa o dependencia: se registra con sus líneas.
   get pideCodigo(): boolean {
-    return !this.isEditing && (this.esInstructor || requiereCodigo(this.perfil.tipoAlumno));
+    return !this.isEditing && !this.esInstructor && requiereCodigo(this.perfil.tipoAlumno);
+  }
+
+  get faltanLineas(): boolean {
+    return !this.isEditing && this.esInstructor && !this.perfil.lineas?.length;
   }
 
   get pideFacultadYPrograma(): boolean {
@@ -235,7 +252,7 @@ export class FormInscripcionesComponent implements OnInit, OnDestroy {
     };
     // El Instructor no envía facultad, programa ni dependencia; el deportista solo los datos de su tipo de vínculo.
     const perfil: PerfilDTO = this.esInstructor
-      ? { ...datos, facultad: '', programa: '', dependencia: '' }
+      ? { ...datos, alumnoCodigo: '', facultad: '', programa: '', dependencia: '', lineas: this.perfil.lineas }
       : datosSegunTipo(datos);
 
     this.errorRegistro = null;
