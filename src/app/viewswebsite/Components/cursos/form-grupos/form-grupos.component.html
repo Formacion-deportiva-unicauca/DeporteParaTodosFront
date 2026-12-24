@@ -51,9 +51,9 @@
         </mat-form-field>
         <mat-slide-toggle *ngIf="lineaCurso && !sinCoincidencias" class="dlg-ancho-completo toggle-instructores"
                           [(ngModel)]="mostrarTodos" name="mostrarTodos">Mostrar todos los instructores</mat-slide-toggle>
-        <p *ngIf="sinCoincidencias" class="dlg-aviso dlg-ancho-completo aviso-linea" role="status">
+        <output *ngIf="sinCoincidencias" class="dlg-aviso dlg-ancho-completo aviso-linea">
           Ningún instructor tiene la línea {{ lineaCurso }}; se muestran todos.
-        </p>
+        </output>
         <p *ngIf="errorCupos" class="error-fecha dlg-ancho-completo" id="error-cupos" role="alert">{{ errorCupos }}</p>
       </div>
     </section>

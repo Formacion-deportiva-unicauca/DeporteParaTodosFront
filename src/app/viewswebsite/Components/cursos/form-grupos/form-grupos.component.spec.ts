@@ -656,7 +656,7 @@ describe('FormGruposComponent', () => {
     it('sin línea conocida del curso no filtra', () => {
       abrir(undefined);
       expect(component.sinCoincidencias).toBeFalse();
-      expect(visibles().length).toBe(4);
+      expect(visibles()).toHaveSize(4);
     });
   });
 });

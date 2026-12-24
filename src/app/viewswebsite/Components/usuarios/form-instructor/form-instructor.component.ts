@@ -1,4 +1,4 @@
-import { Component, Inject } from '@angular/core';
+import { Component, Inject, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { AbstractControl, FormBuilder, ReactiveFormsModule, ValidationErrors, ValidatorFn } from '@angular/forms';
@@ -53,7 +53,7 @@ const noVacio: ValidatorFn = (c: AbstractControl): ValidationErrors | null =>
   templateUrl: './form-instructor.component.html',
   styleUrls: ['./form-instructor.component.css'],
 })
-export class FormInstructorComponent {
+export class FormInstructorComponent implements OnInit {
   form = this.fb.nonNullable.group({
     nombre: [this.data.nombre, [noVacio]],
     correo: [{ value: this.data.correo, disabled: true }],
@@ -84,7 +84,7 @@ export class FormInstructorComponent {
   }
 
   private get lineasCambiaron(): boolean {
-    const clave = (lineas: string[]) => lineas.map(normalizarLinea).sort().join('|');
+    const clave = (lineas: string[]) => lineas.map(normalizarLinea).sort((a, b) => a.localeCompare(b, 'es')).join('|');
     return clave(this.form.controls.lineas.value) !== clave(this.data.lineas ?? []);
   }
 
