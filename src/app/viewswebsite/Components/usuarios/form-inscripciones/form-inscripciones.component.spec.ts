@@ -7,6 +7,7 @@ import { FormInscripcionesComponent } from './form-inscripciones.component';
 import { AlumnoService } from 'src/app/services/alumno.service';
 import { PerfilService } from 'src/app/services/perfil.service';
 import { CatalogoService } from 'src/app/services/catalogo.service';
+import { DeporteService } from 'src/app/services/deporte.service';
 import { PerfilDTO } from 'src/app/Models/DTOs/perfil-tdo';
 
 const mockPerfil: PerfilDTO = {
@@ -28,6 +29,9 @@ async function setupTestBed(data: any = null) {
   catalogoSpy.getFacultades.and.returnValue(of(['Facultad de Ingeniería Civil']));
   catalogoSpy.getProgramas.and.returnValue(of(['Ingeniería Civil']));
 
+  const deporteSpy = jasmine.createSpyObj('DeporteService', ['getDeportes']);
+  deporteSpy.getDeportes.and.returnValue(of([{ nombre: 'Natación' }, { nombre: 'Judo' }]));
+
   await TestBed.configureTestingModule({
     imports: [FormInscripcionesComponent, NoopAnimationsModule],
     providers: [
@@ -35,6 +39,7 @@ async function setupTestBed(data: any = null) {
       { provide: PerfilService,  useValue: perfilSpy },
       { provide: MatDialogRef,   useValue: dialogRefSpy },
       { provide: CatalogoService, useValue: catalogoSpy },
+      { provide: DeporteService, useValue: deporteSpy },
       { provide: MAT_DIALOG_DATA, useValue: data },
       { provide: Router, useValue: jasmine.createSpyObj('Router', ['navigate']) },
     ],
@@ -404,16 +409,23 @@ describe('FormInscripcionesComponent › vínculo del deportista', () => {
 });
 
 describe('FormInscripcionesComponent › vínculo del instructor y edición', () => {
-  it('el registro de un Instructor no cambia: conserva el código y no envía facultad, programa ni dependencia', async () => {
+  it('el registro de un Instructor pide líneas deportivas en lugar del código y las envía', async () => {
     const { component, fixture, perfilSpy } = await setupTestBed({ rol: 'Instructor' });
     perfilSpy.registrarInstructor.and.returnValue(of({ ...mockPerfil, id: 7 } as any));
-    expect(fixture.nativeElement.querySelector('[name="codigo"]')).not.toBeNull();
-    expect(fixture.nativeElement.querySelector('[name="facultad"]')).toBeNull();
-    expect(fixture.nativeElement.querySelector('[name="dependencia"]')).toBeNull();
-    component.perfil.alumnoCodigo = '123';
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('[name="codigo"]')).toBeNull();
+    expect(el.querySelector('[name="facultad"]')).toBeNull();
+    expect(el.querySelector('[name="dependencia"]')).toBeNull();
+    expect(el.querySelector('#sec-institucional')!.textContent).toContain('Líneas deportivas');
+    expect(Array.from(el.querySelectorAll('mat-chip-option')).map(c => c.textContent!.trim())).toEqual(['Judo', 'Natación']);
+    expect(component.faltanLineas).toBeTrue();
+
+    component.perfil.lineas = ['Judo'];
+    expect(component.faltanLineas).toBeFalse();
     component.onSubmit({} as any);
     const payload: PerfilDTO = perfilSpy.registrarInstructor.calls.mostRecent().args[0];
-    expect(payload.alumnoCodigo).toBe('123');
+    expect(payload.lineas).toEqual(['Judo']);
+    expect(payload.alumnoCodigo).toBe('');
     expect(payload.tipoAlumno).toBe('Docente');
     expect([payload.facultad, payload.programa, payload.dependencia]).toEqual(['', '', '']);
   });

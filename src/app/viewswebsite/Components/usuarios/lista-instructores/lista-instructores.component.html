@@ -94,6 +94,13 @@
           <td mat-cell *matCellDef="let instructor" data-label="Correo"><span class="correo">{{ instructor.correo }}</span></td>
         </ng-container>
 
+        <ng-container matColumnDef="Lineas">
+          <th mat-header-cell *matHeaderCellDef scope="col">Líneas</th>
+          <td mat-cell *matCellDef="let instructor" data-label="Líneas">
+            <span class="lineas-instructor">{{ instructor.lineas?.length ? instructor.lineas.join(', ') : 'Sin línea' }}</span>
+          </td>
+        </ng-container>
+
         <!-- Columna Reporte (solo Coordinador): chip con icono y texto, el estado nunca se comunica solo con color -->
         <ng-container matColumnDef="Reporte">
           <th mat-header-cell *matHeaderCellDef scope="col">Reporte</th>

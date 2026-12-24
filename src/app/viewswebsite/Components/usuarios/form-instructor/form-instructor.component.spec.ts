@@ -6,6 +6,7 @@ import { Subject, of, throwError } from 'rxjs';
 
 import { FormInstructorComponent } from './form-instructor.component';
 import { InstructorServisce } from 'src/app/services/instructor.service';
+import { DeporteService } from 'src/app/services/deporte.service';
 import { InstructorDTO } from 'src/app/Models/DTOs/instructor-dto';
 
 const original = { id: 'INS01', nombre: 'Carlos López', correo: 'carlos@unicauca.edu.co' };
@@ -41,6 +42,7 @@ describe('FormInstructorComponent', () => {
         { provide: MAT_DIALOG_DATA, useValue: datos },
         { provide: MatDialogRef, useValue: dialogRef },
         { provide: InstructorServisce, useValue: servicio },
+        { provide: DeporteService, useValue: { getDeportes: () => of([{ nombre: 'Judo' }, { nombre: 'Ajedrez' }]) } },
       ],
     }).compileComponents();
 
@@ -212,6 +214,44 @@ describe('FormInstructorComponent', () => {
       (el().querySelector('button.close-button') as HTMLButtonElement).click();
       expect(dialogRef.close).toHaveBeenCalled();
       expect(servicio.actualizarInstructor).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('líneas deportivas', () => {
+    it('marca las líneas actuales aunque el catálogo llegue después', () => {
+      const catalogo = new Subject<{ nombre: string }[]>();
+      spyOn(TestBed.inject(DeporteService), 'getDeportes').and.returnValue(catalogo);
+      datos.nombre = original.nombre;
+      (datos as { lineas?: string[] }).lineas = ['Judo'];
+      const tardio = TestBed.createComponent(FormInstructorComponent);
+      tardio.detectChanges();
+
+      catalogo.next([{ nombre: 'Ajedrez' }, { nombre: 'Judo' }]);
+      tardio.detectChanges();
+
+      const marcadas = Array.from((tardio.nativeElement as HTMLElement).querySelectorAll('mat-chip-option.mat-mdc-chip-selected'))
+        .map(c => c.textContent!.trim());
+      expect(marcadas).toEqual(['Judo']);
+    });
+
+    it('ofrece el catálogo como chips en orden', () => {
+      expect(Array.from(el().querySelectorAll('mat-chip-option')).map(c => c.textContent!.trim())).toEqual(['Ajedrez', 'Judo']);
+    });
+
+    it('cambiar solo las líneas habilita Guardar y las envía', () => {
+      component.form.controls.lineas.setValue(['Judo']);
+      fixture.detectChanges();
+      expect(guardarBtn().disabled).toBeFalse();
+      component.guardar();
+      expect(servicio.actualizarInstructor).toHaveBeenCalledWith('INS01',
+        { nombre: 'Carlos López', correo: 'carlos@unicauca.edu.co', lineas: ['Judo'] });
+    });
+
+    it('si las líneas no cambian no se envían (el backend conserva las que hay)', () => {
+      escribirNombre('Carlos Pérez');
+      component.guardar();
+      expect(servicio.actualizarInstructor).toHaveBeenCalledWith('INS01',
+        { nombre: 'Carlos Pérez', correo: 'carlos@unicauca.edu.co' });
     });
   });
 });

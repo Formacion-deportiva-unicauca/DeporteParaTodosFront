@@ -171,56 +171,19 @@ describe('InformacionEstudianteComponent', () => {
   });
 
   describe('datos del instructor', () => {
-    function mockearInstructores(lista: { id: string; nombre: string }[]): void {
-      mockInstructorService.getInstructores.and.returnValue(
-        of(lista.map(i => ({ ...i, correo: 'a@b.co', sexo: 'M' })))
-      );
-      component['codigosInstructor'] = null;
-    }
-
-    it('muestra el nombre completo y el código resueltos desde getInstructores()', () => {
+    it('muestra solo el nombre: no consulta la lista de instructores ni guarda su identificación', () => {
+      mockInstructorService.getInstructores.calls.reset();
       mockInscripcionesService.getMisCursos.and.returnValue(of([mockCurso]));
       component.cargarCursos();
       expect(component.courses.data[0].instructorNombre).toBe('Carlos Pérez');
-      expect(component.courses.data[0].instructorCodigo).toBe('1061700114');
+      expect(mockInstructorService.getInstructores).not.toHaveBeenCalled();
+      expect(JSON.stringify(component.courses.data[0])).not.toContain('1061700114');
     });
 
-    it('resuelve el código aunque el nombre venga con distinta capitalización o sin tilde', () => {
-      mockearInstructores([{ id: '1061700114', nombre: 'CARLOS PEREZ' }]);
-      mockInscripcionesService.getMisCursos.and.returnValue(of([{ ...mockCurso, nombreInstructor: 'carlos pérez' }]));
-      component.cargarCursos();
-      expect(component.courses.data[0].instructorCodigo).toBe('1061700114');
-    });
-
-    it('deja instructorCodigo en null cuando el instructor no está en el listado', () => {
-      mockInscripcionesService.getMisCursos.and.returnValue(of([{ ...mockCurso, nombreInstructor: 'OTRO INSTRUCTOR' }]));
-      component.cargarCursos();
-      expect(component.courses.data[0].instructorNombre).toBe('OTRO INSTRUCTOR');
-      expect(component.courses.data[0].instructorCodigo).toBeNull();
-    });
-
-    it('deja instructorNombre y instructorCodigo en null cuando el grupo no tiene instructor', () => {
+    it('deja instructorNombre en null cuando el grupo no tiene instructor', () => {
       mockInscripcionesService.getMisCursos.and.returnValue(of([{ ...mockCurso, nombreInstructor: null }]));
       component.cargarCursos();
       expect(component.courses.data[0].instructorNombre).toBeNull();
-      expect(component.courses.data[0].instructorCodigo).toBeNull();
-    });
-
-    it('carga los cursos aunque getInstructores() falle', () => {
-      mockInstructorService.getInstructores.and.returnValue(throwError(() => ({ status: 404 })));
-      component['codigosInstructor'] = null;
-      mockInscripcionesService.getMisCursos.and.returnValue(of([mockCurso]));
-      component.cargarCursos();
-      expect(component.courses.data.length).toBe(1);
-      expect(component.courses.data[0].instructorCodigo).toBeNull();
-    });
-
-    it('solo llama a getInstructores() una vez gracias a la caché', () => {
-      mockInscripcionesService.getMisCursos.calls.reset();
-      component.cargarCursos();
-      component.cargarCursos();
-      expect(mockInstructorService.getInstructores).toHaveBeenCalledTimes(1);
-      expect(mockInscripcionesService.getMisCursos).toHaveBeenCalledTimes(2);
     });
   });
 });

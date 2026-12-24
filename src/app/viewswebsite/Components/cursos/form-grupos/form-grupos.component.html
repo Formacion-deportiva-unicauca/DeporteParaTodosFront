@@ -43,11 +43,17 @@
           <mat-select [(ngModel)]="grupo.idInstructor" name="instructor" placeholder="Instructor">
             <mat-option [value]="null">Sin definir</mat-option>
             <!-- El backend devuelve estructura plana, no tiene .perfil anidado -->
-            <mat-option *ngFor="let instr of instructores" [value]="instr.id">
-              {{ instr.nombre }}
+            <mat-option *ngFor="let instr of instructoresVisibles" [value]="instr.id">
+              {{ instr.nombre }}{{ instr.lineas?.length ? '' : ' · Sin línea' }}
             </mat-option>
           </mat-select>
+          <mat-hint *ngIf="lineaCurso">Línea del curso: {{ lineaCurso }}</mat-hint>
         </mat-form-field>
+        <mat-slide-toggle *ngIf="lineaCurso && !sinCoincidencias" class="dlg-ancho-completo toggle-instructores"
+                          [(ngModel)]="mostrarTodos" name="mostrarTodos">Mostrar todos los instructores</mat-slide-toggle>
+        <output *ngIf="sinCoincidencias" class="dlg-aviso dlg-ancho-completo aviso-linea">
+          Ningún instructor tiene la línea {{ lineaCurso }}; se muestran todos.
+        </output>
         <p *ngIf="errorCupos" class="error-fecha dlg-ancho-completo" id="error-cupos" role="alert">{{ errorCupos }}</p>
       </div>
     </section>

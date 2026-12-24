@@ -130,8 +130,8 @@ export class DetalleInstructorComponent implements OnInit, OnDestroy {
 
   editar(): void {
     if (!this.instructor) return;
-    const { id, nombre, correo } = this.instructor;
-    this.dialog.open(FormInstructorComponent, { data: { id, nombre, correo } })
+    const { id, nombre, correo, lineas } = this.instructor;
+    this.dialog.open(FormInstructorComponent, { data: { id, nombre, correo, lineas } })
       .afterClosed()
       .pipe(takeUntil(this.destroy$))
       .subscribe((resultado?: ResultadoFormInstructor) => {

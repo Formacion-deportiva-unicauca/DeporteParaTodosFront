@@ -42,7 +42,6 @@
         <span class="rotulo-chico">Instructor</span>
         <ng-container *ngIf="c.instructorNombre as nombre; else sinInstructor">
           <span class="valor instructor-nombre">{{ nombrePropio(nombre) }}</span>
-          <span class="instructor-codigo" *ngIf="c.instructorCodigo">Cód. {{ c.instructorCodigo }}</span>
         </ng-container>
         <ng-template #sinInstructor><span class="valor">Sin instructor asignado</span></ng-template>
       </div>

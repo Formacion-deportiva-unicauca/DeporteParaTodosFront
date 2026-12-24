@@ -32,7 +32,7 @@ export class InstructorServisce {
         );
     }
 
-    actualizarInstructor(id: string, datos: { nombre: string; correo: string }): Observable<InstructorDTO> {
+    actualizarInstructor(id: string, datos: { nombre: string; correo: string; lineas?: string[] }): Observable<InstructorDTO> {
         return this.http.put<InstructorDTO>(`${this.apiUrl}/instructor/${encodeURIComponent(id)}`, datos).pipe(
             catchError((error) => {
                 return throwError(error);

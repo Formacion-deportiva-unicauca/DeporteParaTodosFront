@@ -54,8 +54,8 @@ export class ListaInstructoresComponent implements OnInit, AfterViewInit, OnDest
 
   isButtonEnabled = false;
   checked = false;
-  private readonly columnasBase = ['Identificacion', 'Nombre', 'Correo', 'Acciones'];
-  private readonly columnasCoordinador = ['Seleccion', 'Identificacion', 'Nombre', 'Correo', 'Reporte', 'Acciones'];
+  private readonly columnasBase = ['Identificacion', 'Nombre', 'Correo', 'Lineas', 'Acciones'];
+  private readonly columnasCoordinador = ['Seleccion', 'Identificacion', 'Nombre', 'Correo', 'Lineas', 'Reporte', 'Acciones'];
   displayedColumns: string[] = this.columnasBase;
 
   // Plazos de carga por instructor (solo Coordinador), unidos a la lista por idInstructor.
@@ -290,7 +290,7 @@ export class ListaInstructoresComponent implements OnInit, AfterViewInit, OnDest
 
   editarInstructor(instructor: InstructorDTO): void {
     const dialogRef = this.dialog.open(FormInstructorComponent, {
-      data: { id: instructor.id, nombre: instructor.nombre, correo: instructor.correo }
+      data: { id: instructor.id, nombre: instructor.nombre, correo: instructor.correo, lineas: instructor.lineas }
     });
     dialogRef.afterClosed().subscribe((resultado?: ResultadoFormInstructor) => {
       if (!resultado) return;

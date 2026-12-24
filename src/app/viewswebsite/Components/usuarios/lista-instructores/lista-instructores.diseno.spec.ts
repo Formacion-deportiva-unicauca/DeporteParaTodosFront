@@ -146,7 +146,7 @@ describe('ListaInstructoresComponent › diseño de la vista (prototipo)', () =>
     it('cada celda lleva su etiqueta (data-label) para verse como tarjeta en móvil', () => {
       const primeraFila = el().querySelector('tr[mat-row]') as HTMLElement;
       const etiquetas = Array.from(primeraFila.querySelectorAll('td')).map(td => td.getAttribute('data-label'));
-      expect(etiquetas).toEqual(['Seleccionar', 'Identificación', 'Nombre', 'Correo', 'Reporte', 'Acciones']);
+      expect(etiquetas).toEqual(['Seleccionar', 'Identificación', 'Nombre', 'Correo', 'Líneas', 'Reporte', 'Acciones']);
     });
 
     it('el botón "Seleccionar todos" (móvil) selecciona y quita a los instructores mostrados', () => {

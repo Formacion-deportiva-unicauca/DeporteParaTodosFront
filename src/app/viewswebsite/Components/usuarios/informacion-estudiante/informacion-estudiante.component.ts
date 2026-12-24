@@ -7,17 +7,14 @@ import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatSnackBarModule } from '@angular/material/snack-bar';
 import { NotificacionService } from 'src/app/shared/notificacion/notificacion.service';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { Subscription, Observable, of } from 'rxjs';
-import { catchError, map, tap } from 'rxjs/operators';
+import { Subscription } from 'rxjs';
 import { SidenavComponent } from 'src/app/viewswebsite/pages/sidenav/sidenav.component';
 import { VerNotificacionesComponent } from '../ver-notificaciones/ver-notificaciones.component';
 import { PerfilService } from 'src/app/services/perfil.service';
 import { InscripcionesService } from 'src/app/services/inscripciones.service';
-import { InstructorServisce } from 'src/app/services/instructor.service';
 import { FilaMisCursos } from 'src/app/Models/DTOs/mis-cursos-dto';
 import { PerfilDTO } from 'src/app/Models/DTOs/perfil-tdo';
 import { horariosDeHoy, nombreDiaDeHoy } from 'src/app/shared/clases-hoy.util';
-import { normalizarNombreInstructor } from 'src/app/shared/instructor-nombre.util';
 import { TarjetasCursosAlumnoComponent } from '../tarjetas-cursos-alumno/tarjetas-cursos-alumno.component';
 
 @Component({
@@ -46,14 +43,12 @@ export class InformacionEstudianteComponent implements OnInit, OnDestroy {
   programaAlumno: string | null = null;
   dependenciaAlumno: string | null = null;
   private perfilSub: Subscription = Subscription.EMPTY;
-  private codigosInstructor: Map<string, string> | null = null;
 
   constructor(
     private dialog: MatDialog,
     private notificaciones: NotificacionService,
     private perfilService: PerfilService,
     private inscripcionesService: InscripcionesService,
-    private instructorService: InstructorServisce,
     private router: Router,
   ) {}
 
@@ -95,33 +90,15 @@ export class InformacionEstudianteComponent implements OnInit, OnDestroy {
 
   cargarCursos(): void {
     this.cargando = true;
-    this.cargarCodigosInstructor().subscribe(() => this.pintarCursos());
-  }
-
-  private cargarCodigosInstructor(): Observable<Map<string, string>> {
-    if (this.codigosInstructor) return of(this.codigosInstructor);
-    return this.instructorService.getInstructores().pipe(
-      map(lista => {
-        const mapa = new Map<string, string>();
-        (lista ?? []).forEach(i => {
-          const clave = normalizarNombreInstructor(i.nombre);
-          if (clave) mapa.set(clave, i.id);
-        });
-        return mapa;
-      }),
-      catchError(() => of(new Map<string, string>())),
-      tap(mapa => (this.codigosInstructor = mapa))
-    );
+    this.pintarCursos();
   }
 
   private pintarCursos(): void {
     this.inscripcionesService.getMisCursos().subscribe({
       next: (cursos) => {
-        const codigos = this.codigosInstructor ?? new Map<string, string>();
         this.courses.data = (cursos ?? []).map(c => ({
           ...c,
           instructorNombre: c.nombreInstructor,
-          instructorCodigo: codigos.get(normalizarNombreInstructor(c.nombreInstructor)) ?? null,
         }));
         this.cargando = false;
       },

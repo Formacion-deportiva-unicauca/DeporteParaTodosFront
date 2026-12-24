@@ -12,4 +12,6 @@ export interface PerfilDTO{
     programa?: string;
     /** Administrativo y Contratista: dependencia, oficina o unidad. */
     dependencia?: string;
+    /** Instructor: líneas deportivas que puede dictar. */
+    lineas?: string[];
 }

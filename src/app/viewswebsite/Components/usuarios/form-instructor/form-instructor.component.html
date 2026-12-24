@@ -3,7 +3,7 @@
     <div>
       <span class="dlg-eyebrow">Instructores</span>
       <h2 mat-dialog-title class="dlg-titulo">Editar instructor</h2>
-      <p class="dlg-subtitulo">Actualice el nombre con el que aparece en la lista y en los grupos.</p>
+      <p class="dlg-subtitulo">Actualice el nombre y las líneas deportivas que puede dictar.</p>
     </div>
     <button mat-icon-button class="close-button" type="button" matDialogClose aria-label="Cerrar diálogo">
       <mat-icon>close</mat-icon>
@@ -30,6 +30,13 @@
         <mat-hint>El correo no se puede modificar</mat-hint>
       </mat-form-field>
     </div>
+
+    <h3 id="rotulo-lineas" class="rotulo-lineas">Líneas deportivas</h3>
+    <mat-chip-listbox formControlName="lineas" multiple aria-labelledby="rotulo-lineas">
+      <!-- [selected]: el catálogo llega después del valor y el listbox no vuelve a marcar solo. -->
+      <mat-chip-option *ngFor="let linea of catalogo" [value]="linea" [selected]="form.controls.lineas.value.includes(linea)">{{ linea }}</mat-chip-option>
+    </mat-chip-listbox>
+    <p *ngIf="errorCatalogo" class="dlg-aviso aviso-error" role="alert">No se pudieron cargar las líneas deportivas.</p>
 
     <div *ngIf="errorServidor" class="dlg-aviso aviso-error">
       <mat-icon aria-hidden="true">error_outline</mat-icon>

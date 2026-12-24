@@ -10,7 +10,7 @@ const curso = (over: Partial<FilaMisCursos> = {}): FilaMisCursos => ({
   categoria: 'Semillero', curso: 'natacion', anio: 2026, iterable: 2, periodo: 2, estado: 'INSCRITO',
   nombreInstructor: 'KATERINN NATALIA ARCOS DAZA', grupoActivo: true,
   horarios: [horario(1, 'MIERCOLES', '16:00:00', '18:00:00')],
-  instructorNombre: 'KATERINN NATALIA ARCOS DAZA', instructorCodigo: '10023965391', ...over,
+  instructorNombre: 'KATERINN NATALIA ARCOS DAZA', ...over,
 });
 
 /** Mis cursos de Estudiante, Docente, Administrativo y Contratista: tarjetas según el lineamiento UX-UI. */
@@ -60,19 +60,16 @@ describe('TarjetasCursosAlumnoComponent', () => {
     expect(q('.sin-horario').textContent?.trim()).toBe('Horario por definir');
   });
 
-  it('muestra el instructor con avatar de iniciales y su código', () => {
+  it('muestra el instructor con avatar de iniciales, sin código ni identificación', () => {
     poner([curso()]);
     expect(q('.avatar').textContent?.trim()).toBe('KN');
     expect(q('.instructor-nombre').textContent?.trim()).toBe('Katerinn Natalia Arcos Daza');
-    expect(q('.instructor-codigo').textContent?.trim()).toBe('Cód. 10023965391');
+    expect(q('.instructor').textContent).not.toContain('Cód');
   });
 
-  it('sin instructor lo dice; sin código no muestra la línea del código', () => {
-    poner([curso({ nombreInstructor: null, instructorNombre: null, instructorCodigo: null })]);
+  it('sin instructor lo dice', () => {
+    poner([curso({ nombreInstructor: null, instructorNombre: null })]);
     expect(q('.instructor').textContent).toContain('Sin instructor asignado');
-    expect(el().querySelector('.instructor-codigo')).toBeNull();
-    poner([curso({ instructorCodigo: null })]);
-    expect(el().querySelector('.instructor-codigo')).toBeNull();
   });
 
   it('el estado es un chip con icono y texto: Inscrito (verde) y En lista de espera (amarillo)', () => {

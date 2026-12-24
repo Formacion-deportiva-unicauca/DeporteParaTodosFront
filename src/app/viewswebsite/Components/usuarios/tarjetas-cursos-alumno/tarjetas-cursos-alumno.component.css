@@ -54,7 +54,6 @@
 }
 .rotulo-chico { display: block; font-size: var(--texto-overline); font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-neutro-texto); }
 .valor { display: block; font-weight: 600; color: var(--color-neutro-texto); }
-.instructor-codigo { display: block; font-size: var(--texto-caption); color: var(--color-neutro-texto); }
 
 .rotulo { display: flex; align-items: center; gap: 0.35rem; margin: 0 0 0.35rem; font-family: var(--fuente-titulos); font-size: var(--texto-subtitulo-3); font-weight: 700; color: var(--color-primario); }
 .rotulo mat-icon { width: 20px; height: 20px; font-size: 20px; }
