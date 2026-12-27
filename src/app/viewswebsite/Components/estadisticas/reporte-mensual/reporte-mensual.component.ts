@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit } from '@angular/core';
+import { Component, HostListener, OnDestroy, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -13,8 +13,8 @@ import { NotificacionService } from 'src/app/shared/notificacion/notificacion.se
 import { FiltrosReporte, OpcionesReporteDTO, ReporteMensualDTO } from 'src/app/Models/DTOs/reporte-mensual-dto';
 import {
   AVISO_FACULTAD, DEFINICIONES, EstadoVistaReporte, Medida, VINCULOS, datosBarrasPorCurso, datosBarrasPorVinculo, datosDonaGenero,
-  estadoDelReporte, fechaDeGeneracion, filtrosEnTexto, filtrosVacios, formatoNumero, formatoPorcentaje, hayFiltros,
-  mesInicial, mesesDisponibles, nombrePublico, resumenGrafica,
+  estadoDelReporte, etiquetaDirigidoA, fechaDeGeneracion, filtrosAvanzadosActivos, filtrosEnTexto, filtrosVacios, formatoNumero, formatoPorcentaje,
+  hayFiltros, mesInicial, mesesDisponibles, nombrePublico, resumenGrafica,
 } from 'src/app/shared/reporte-mensual.util';
 import { contenidoExportable } from 'src/app/shared/reporte-mensual-exportar.util';
 import { construirPdf } from 'src/app/shared/reporte-mensual-pdf';
@@ -54,6 +54,15 @@ export class ReporteMensualComponent implements OnInit, OnDestroy {
   medida: Medida = 'atenciones';
   verTabla = false;
   exportando = false;
+  /** "Más filtros" (género, facultad y vínculo) empieza cerrado. */
+  masFiltrosAbierto = false;
+  /** Ayuda "?" de los encabezados de la tabla: cuál está abierta y dónde se dibuja (relativo a la sección de la tabla). */
+  ayudaAbierta: 'inscritos' | 'atenciones' | null = null;
+  posicionAyuda = { top: 0, left: 0 };
+  readonly textosAyuda = {
+    inscritos: 'Personas matriculadas en algún momento del mes, sin lista de espera. Quien está en dos cursos cuenta dos veces.',
+    atenciones: 'Cada vez que una persona asistió a una clase: una atención por persona y clase.',
+  };
 
   datosCurso: { name: string; series: { name: string; value: number }[] }[] = [];
   datosGenero: { name: string; value: number }[] = [];
@@ -109,6 +118,34 @@ export class ReporteMensualComponent implements OnInit, OnDestroy {
 
   get facultadSeleccionada(): boolean {
     return !!this.formulario.value.facultad;
+  }
+
+  /** Filtros de "Más filtros" con valor en el formulario: se muestran como contador en el botón. */
+  get masFiltrosActivos(): number {
+    return filtrosAvanzadosActivos(this.filtrosDelFormulario());
+  }
+
+  /** Hay algo que limpiar: filtros aplicados o escritos en el formulario (sin contar el mes). */
+  get hayQueLimpiar(): boolean {
+    return this.hayFiltrosAplicados || hayFiltros(this.filtrosDelFormulario());
+  }
+
+  alternarMasFiltros(): void {
+    this.masFiltrosAbierto = !this.masFiltrosAbierto;
+  }
+
+  abrirAyuda(clave: 'inscritos' | 'atenciones', boton: HTMLElement, seccion: HTMLElement): void {
+    const b = boton.getBoundingClientRect();
+    const s = seccion.getBoundingClientRect();
+    const ancho = Math.min(280, s.width);
+    this.posicionAyuda = { top: b.bottom - s.top + 6, left: Math.max(0, Math.min(b.left - s.left, s.width - ancho)) };
+    this.ayudaAbierta = clave;
+  }
+
+  /** Escape cierra la ayuda desde cualquier parte (la ayuda no debe tapar la tabla sin poder descartarse). */
+  @HostListener('document:keydown.escape')
+  cerrarAyuda(): void {
+    this.ayudaAbierta = null;
   }
 
   cargarOpciones(): void {
@@ -181,6 +218,7 @@ export class ReporteMensualComponent implements OnInit, OnDestroy {
 
   readonly numero = formatoNumero;
   readonly nombrePublico = nombrePublico;
+  readonly dirigidoA = etiquetaDirigidoA;
   readonly resumen = resumenGrafica;
 
   porcentaje(parte: number, total: number): string {

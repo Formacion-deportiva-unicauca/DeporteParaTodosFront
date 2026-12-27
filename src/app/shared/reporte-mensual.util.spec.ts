@@ -1,7 +1,7 @@
 import { FiltrosReporte, ReporteMensualDTO } from '../Models/DTOs/reporte-mensual-dto';
 import {
-  datosBarrasPorCurso, datosBarrasPorVinculo, datosDonaGenero, estadoDelReporte, etiquetaMes, fechaDeGeneracion, filtrosEnTexto,
-  filtrosVacios, formatoNumero, formatoPorcentaje, hayFiltros, mesActual, mesInicial, mesesDisponibles, nombrePublico, resumenGrafica,
+  CUALQUIER_PUBLICO, datosBarrasPorCurso, datosBarrasPorVinculo, datosDonaGenero, estadoDelReporte, etiquetaDirigidoA, etiquetaMes, fechaDeGeneracion,
+  filtrosAvanzadosActivos, filtrosEnTexto, filtrosVacios, formatoNumero, formatoPorcentaje, hayFiltros, mesActual, mesInicial, mesesDisponibles, nombrePublico, resumenGrafica,
   valorDeFila,
 } from './reporte-mensual.util';
 import { contenidoExportable } from './reporte-mensual-exportar.util';
@@ -86,12 +86,49 @@ describe('reporte-mensual.util', () => {
       const f: FiltrosReporte = { ...filtrosVacios('2026-10'), disciplina: 'Voleibol', publico: 'FUNCIONARIO', vinculos: ['Docente', 'Contratista'],
         genero: 'F', facultad: 'Ingeniería', agruparFuncionarios: true };
       expect(filtrosEnTexto(f)).toEqual([
-        { nombre: 'Mes', valor: 'Octubre de 2026' }, { nombre: 'Disciplina', valor: 'Voleibol' },
-        { nombre: 'Público del curso', valor: 'Funcionarios' }, { nombre: 'Vínculo', valor: 'Docente, Contratista' },
+        { nombre: 'Mes', valor: 'Octubre de 2026' }, { nombre: 'Deporte', valor: 'Voleibol' },
+        { nombre: 'Dirigido a', valor: 'Solo para funcionarios' }, { nombre: 'Vínculo', valor: 'Docente, Contratista' },
         { nombre: 'Agrupado', valor: 'Funcionarios (docentes, administrativos y contratistas)' },
         { nombre: 'Género', valor: 'Mujeres' }, { nombre: 'Facultad', valor: 'Ingeniería' },
       ]);
       expect(filtrosEnTexto(filtrosVacios('2026-10')).length).toBe(1);
+    });
+
+    it('los valores por defecto ("Todas", "Cualquier público") no son filtros ni etiquetas', () => {
+      const porDefecto = filtrosVacios('2026-10');
+      expect(porDefecto.modalidad).toBe('');
+      expect(porDefecto.publico).toBe('');
+      expect(hayFiltros(porDefecto)).toBeFalse();
+      expect(filtrosEnTexto(porDefecto)).toEqual([{ nombre: 'Mes', valor: 'Octubre de 2026' }]);
+    });
+
+    it('la categoría y el deporte llevan sus nombres nuevos', () => {
+      const f = { ...filtrosVacios('2026-12'), disciplina: 'Baloncesto', modalidad: 'Recreativo' };
+      expect(filtrosEnTexto(f)).toEqual([
+        { nombre: 'Mes', valor: 'Diciembre de 2026' }, { nombre: 'Deporte', valor: 'Baloncesto' }, { nombre: 'Categoría', valor: 'Recreativo' }]);
+    });
+
+    it('"Dirigido a": cada valor tiene su texto y el vacío es "Cualquier público"', () => {
+      expect(etiquetaDirigidoA('ESTUDIANTE')).toBe('Solo para estudiantes');
+      expect(etiquetaDirigidoA('FUNCIONARIO')).toBe('Solo para funcionarios');
+      expect(etiquetaDirigidoA('MIXTO')).toBe('Abierto a toda la comunidad');
+      expect(etiquetaDirigidoA('')).toBe(CUALQUIER_PUBLICO);
+      expect(etiquetaDirigidoA(null)).toBe('Cualquier público');
+    });
+
+    it('cuenta los filtros de "Más filtros": género, facultad, vínculo y agrupar', () => {
+      const base = filtrosVacios('2026-10');
+      expect(filtrosAvanzadosActivos(base)).toBe(0);
+      expect(filtrosAvanzadosActivos({ ...base, disciplina: 'Voleibol', modalidad: 'Semillero', publico: 'MIXTO' })).toBe(0);
+      expect(filtrosAvanzadosActivos({ ...base, genero: 'F', facultad: 'Ingeniería', vinculos: ['Docente', 'Contratista'], agruparFuncionarios: true })).toBe(4);
+      expect(filtrosAvanzadosActivos({ ...base, vinculos: ['Docente', 'Contratista'] })).toBe(1);
+    });
+
+    it('el estado vacío distingue "sin datos del mes" de "sin resultado por filtros" como antes', () => {
+      const sinNada = reporte({ filas: [], totales: null });
+      expect(estadoDelReporte(sinNada, filtrosVacios('2026-10'))).toBe('sinDatosDelMes');
+      expect(estadoDelReporte(sinNada, { ...filtrosVacios('2026-10'), modalidad: 'Semillero' })).toBe('vacioPorFiltros');
+      expect(estadoDelReporte(sinNada, { ...filtrosVacios('2026-10'), publico: 'MIXTO' })).toBe('vacioPorFiltros');
     });
   });
 
@@ -136,6 +173,11 @@ describe('reporte-mensual.util', () => {
       expect(c.generado).toContain('19/11/2026');
       expect(c.generadoPor).toBe('Ana Ruiz');
       expect(c.filtros).toBe('Género: Mujeres; Facultad: Ingeniería');
+      const conNombresNuevos = contenidoExportable(reporte(), { ...f, disciplina: 'Voleibol', modalidad: 'Semillero', publico: 'MIXTO' }, datos);
+      expect(conNombresNuevos.filtros).toContain('Deporte: Voleibol');
+      expect(conNombresNuevos.filtros).toContain('Categoría: Semillero');
+      expect(conNombresNuevos.filtros).toContain('Dirigido a: Abierto a toda la comunidad');
+      expect(conNombresNuevos.filtros).not.toMatch(/Disciplina|Modalidad|Público del curso/);
       expect(c.indicadores.map(i => [i.etiqueta, i.valor])).toEqual([
         ['Inscritos del mes', '30'], ['Atenciones', '110'], ['Personas atendidas', '25'], ['Personas inscritas', '28']]);
       expect(c.cabecera.length).toBe(9);

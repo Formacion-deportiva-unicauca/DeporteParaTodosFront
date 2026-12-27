@@ -55,7 +55,7 @@ export function contenidoExportable(reporte: ReporteMensualDTO, filtros: Filtros
     genero: genero.map(g => ({ nombre: g.name, valor: g.value, porcentaje: formatoPorcentaje(g.value, totalGenero) })),
     totalGenero,
     vinculos: datosBarrasPorVinculo(reporte, datos.medida).map(v => ({ nombre: v.name, valor: v.value })),
-    cabecera: ['Modalidad', 'Curso', 'Público', 'Inscritos H', 'Inscritos M', 'Inscritos total', 'Atenciones H', 'Atenciones M', 'Atenciones total'],
+    cabecera: ['Categoría', 'Curso', 'Público', 'Inscritos H', 'Inscritos M', 'Inscritos total', 'Atenciones H', 'Atenciones M', 'Atenciones total'],
     filas: reporte.filas.map(f => [f.modalidad, f.curso, nombrePublico(f.publico), n(f.inscritosHombres), n(f.inscritosMujeres),
       n(f.inscritosTotal), n(f.atencionesHombres), n(f.atencionesMujeres), n(f.atencionesTotal)]),
     pie: ['Total', '', '', n(t?.inscritosHombres), n(t?.inscritosMujeres), n(t?.inscritosTotal), n(t?.atencionesHombres),
