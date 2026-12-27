@@ -1,7 +1,10 @@
 <header class="dlg-cabecera">
-  <div>
+  <div class="dlg-cabecera-texto">
     <span class="dlg-eyebrow">{{ esInstructor ? 'Gestión de instructores' : isInscribirMode || isEditing ? 'Gestión de deportistas' : 'Registro' }}</span>
-    <h2 mat-dialog-title class="dlg-titulo">{{ isEditing ? (esInstructor ? 'Editar instructor' : 'Editar deportista') : esInstructor ? 'Registrar instructor' : isInscribirMode ? 'Agregar deportista al grupo' : 'Registro de usuario' }}</h2>
+    <div class="dlg-titulo-fila">
+      <h2 mat-dialog-title class="dlg-titulo">{{ isEditing ? (esInstructor ? 'Editar instructor' : 'Editar deportista') : esInstructor ? 'Registrar instructor' : isInscribirMode ? 'Agregar deportista al grupo' : 'Registro de usuario' }}</h2>
+      <span *ngIf="esInstructor" class="dlg-etiqueta">Rol: Instructor · Tipo: Docente</span>
+    </div>
     <p class="dlg-subtitulo">
       {{ isEditing ? 'Actualice la información personal de la persona.'
          : isInscribirMode ? 'Busque primero el correo para evitar registros duplicados.'
@@ -114,12 +117,17 @@
     </section>
 
     <!-- Información institucional -->
-    <section *ngIf="!isEditing" class="dlg-seccion" aria-labelledby="sec-institucional">
+    <section *ngIf="!isEditing && esInstructor" class="dlg-seccion">
+      <app-selector-lineas [(ngModel)]="perfil.lineas" name="lineas" [opciones]="lineas" [paso]="2"
+                           [requerido]="true" [mostrarError]="mostrarErrorLineas"></app-selector-lineas>
+    </section>
+
+    <section *ngIf="!isEditing && !esInstructor" class="dlg-seccion" aria-labelledby="sec-institucional">
       <div class="dlg-seccion-cabecera">
         <span class="dlg-paso" aria-hidden="true">{{ isInscribirMode ? 3 : 2 }}</span>
         <div>
-          <h3 id="sec-institucional" class="dlg-seccion-titulo">{{ esInstructor ? 'Líneas deportivas' : 'Información institucional' }}</h3>
-          <p class="dlg-seccion-ayuda">{{ esInstructor ? 'Seleccione al menos una línea que pueda dictar.&nbsp;*' : 'Vinculación con la Universidad del Cauca.' }}</p>
+          <h3 id="sec-institucional" class="dlg-seccion-titulo">Información institucional</h3>
+          <p class="dlg-seccion-ayuda">Vinculación con la Universidad del Cauca.</p>
         </div>
       </div>
       <div class="dlg-rejilla">
@@ -160,16 +168,6 @@
           <mat-label>Dependencia, oficina o unidad</mat-label>
           <input matInput placeholder="Dependencia, oficina o unidad" [(ngModel)]="perfil.dependencia" name="dependencia" maxlength="150" required />
         </mat-form-field>
-
-        <mat-chip-listbox *ngIf="esInstructor" class="dlg-ancho-completo chips-lineas" multiple aria-label="Líneas deportivas"
-                          [(ngModel)]="perfil.lineas" name="lineas">
-          <mat-chip-option *ngFor="let linea of lineas" [value]="linea">{{ linea }}</mat-chip-option>
-        </mat-chip-listbox>
-
-        <!-- Instructor: rol fijo, sin select -->
-        <div *ngIf="esInstructor" class="tipo-fijo dlg-ancho-completo">
-          <span class="badge bg-primary">Rol: Instructor · Tipo: Docente</span>
-        </div>
       </div>
     </section>
 
@@ -180,7 +178,7 @@
 
   <mat-dialog-actions class="dlg-pie">
     <button mat-button type="button" class="cancelar" (click)="onCancel()">Cancelar</button>
-    <button mat-button class="aceptar" type="submit" [disabled]="!inscripcionForm.form.valid || faltanLineas">
+    <button mat-button class="aceptar" type="submit" [disabled]="!inscripcionForm.form.valid">
       <mat-icon aria-hidden="true">{{ isEditing ? 'check_circle_outline' : 'add' }}</mat-icon>
       {{ isInscribirMode ? 'Registrar e inscribir' : isEditing ? 'Guardar cambios' : 'Aceptar' }}
     </button>

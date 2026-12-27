@@ -3,7 +3,6 @@ import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { AbstractControl, FormBuilder, ReactiveFormsModule, ValidationErrors, ValidatorFn } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
-import { MatChipsModule } from '@angular/material/chips';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
@@ -12,6 +11,7 @@ import { InstructorDTO } from 'src/app/Models/DTOs/instructor-dto';
 import { InstructorServisce } from 'src/app/services/instructor.service';
 import { DeporteService } from 'src/app/services/deporte.service';
 import { normalizarLinea } from 'src/app/shared/lineas-deportivas';
+import { SelectorLineasComponent } from 'src/app/shared/selector-lineas/selector-lineas.component';
 
 export interface DatosFormInstructor {
   id: string;
@@ -47,8 +47,8 @@ const noVacio: ValidatorFn = (c: AbstractControl): ValidationErrors | null =>
     MatFormFieldModule,
     MatInputModule,
     MatButtonModule,
-    MatChipsModule,
     MatIconModule,
+    SelectorLineasComponent,
   ],
   templateUrl: './form-instructor.component.html',
   styleUrls: ['./form-instructor.component.css'],

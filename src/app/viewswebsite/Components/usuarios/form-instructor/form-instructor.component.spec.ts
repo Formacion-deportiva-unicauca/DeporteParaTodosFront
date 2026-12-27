@@ -229,13 +229,34 @@ describe('FormInstructorComponent', () => {
       catalogo.next([{ nombre: 'Ajedrez' }, { nombre: 'Judo' }]);
       tardio.detectChanges();
 
-      const marcadas = Array.from((tardio.nativeElement as HTMLElement).querySelectorAll('mat-chip-option.mat-mdc-chip-selected'))
-        .map(c => c.textContent!.trim());
+      const marcadas = Array.from((tardio.nativeElement as HTMLElement).querySelectorAll('.sel-chip.marcado'))
+        .map(c => c.textContent!.trim().replace(/^check\s*/, ''));
       expect(marcadas).toEqual(['Judo']);
     });
 
     it('ofrece el catálogo como chips en orden', () => {
-      expect(Array.from(el().querySelectorAll('mat-chip-option')).map(c => c.textContent!.trim())).toEqual(['Ajedrez', 'Judo']);
+      expect(Array.from(el().querySelectorAll('.sel-chip .sel-texto')).map(c => c.textContent!.trim())).toEqual(['Ajedrez', 'Judo']);
+    });
+
+    it('el encabezado muestra el título y la etiqueta de rol como dato informativo, fuera del selector', () => {
+      const fila = el().querySelector('.dlg-titulo-fila')!;
+      expect(fila.querySelector('h2')!.textContent).toContain('Editar instructor');
+      expect(fila.querySelector('.dlg-etiqueta')!.textContent!.trim()).toBe('Rol: Instructor · Tipo: Docente');
+      expect(el().querySelector('app-selector-lineas')!.textContent).not.toContain('Rol: Instructor');
+    });
+
+    it('muestra el contador de seleccionadas y se actualiza al marcar', () => {
+      const contador = () => el().querySelector('output.sel-contador')!.textContent!.trim();
+      expect(contador()).toBe('0 seleccionadas');
+      el().querySelectorAll<HTMLInputElement>('.sel-casilla')[1].click();
+      fixture.detectChanges();
+      expect(contador()).toBe('1 seleccionada');
+      expect(component.form.controls.lineas.value).toEqual(['Judo']);
+    });
+
+    it('dejar al instructor sin líneas sigue permitido: no hay error ni texto de "al menos una"', () => {
+      expect(el().querySelector('.sel-error')).toBeNull();
+      expect(el().querySelector('app-selector-lineas')!.textContent).not.toContain('Debe elegir al menos una');
     });
 
     it('cambiar solo las líneas habilita Guardar y las envía', () => {

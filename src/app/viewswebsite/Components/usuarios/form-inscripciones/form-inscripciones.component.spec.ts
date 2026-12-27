@@ -416,8 +416,9 @@ describe('FormInscripcionesComponent › vínculo del instructor y edición', ()
     expect(el.querySelector('[name="codigo"]')).toBeNull();
     expect(el.querySelector('[name="facultad"]')).toBeNull();
     expect(el.querySelector('[name="dependencia"]')).toBeNull();
-    expect(el.querySelector('#sec-institucional')!.textContent).toContain('Líneas deportivas');
-    expect(Array.from(el.querySelectorAll('mat-chip-option')).map(c => c.textContent!.trim())).toEqual(['Judo', 'Natación']);
+    expect(el.querySelector('#sec-institucional')).toBeNull();
+    expect(el.querySelector('app-selector-lineas h3')!.textContent).toContain('Líneas deportivas');
+    expect(Array.from(el.querySelectorAll('.sel-chip .sel-texto')).map(c => c.textContent!.trim())).toEqual(['Judo', 'Natación']);
     expect(component.faltanLineas).toBeTrue();
 
     component.perfil.lineas = ['Judo'];
@@ -428,6 +429,93 @@ describe('FormInscripcionesComponent › vínculo del instructor y edición', ()
     expect(payload.alumnoCodigo).toBe('');
     expect(payload.tipoAlumno).toBe('Docente');
     expect([payload.facultad, payload.programa, payload.dependencia]).toEqual(['', '', '']);
+  });
+
+  describe('selector de líneas del instructor', () => {
+    const boton = (el: HTMLElement) => el.querySelector<HTMLButtonElement>('button.aceptar')!;
+
+    it('la etiqueta de rol va junto al título, fuera del bloque de selección', async () => {
+      const { fixture } = await setupTestBed({ rol: 'Instructor' });
+      const el = fixture.nativeElement as HTMLElement;
+      const fila = el.querySelector('.dlg-titulo-fila')!;
+      expect(fila.querySelector('h2')!.textContent).toContain('Registrar instructor');
+      expect(fila.querySelector('.dlg-etiqueta')!.textContent!.trim()).toBe('Rol: Instructor · Tipo: Docente');
+      expect(el.querySelector('app-selector-lineas')!.textContent).not.toContain('Rol: Instructor');
+      expect(el.querySelector('.badge')).toBeNull();
+    });
+
+    it('es el paso 2 con el texto de ayuda y el contador en "0 seleccionadas"', async () => {
+      const { fixture } = await setupTestBed({ rol: 'Instructor' });
+      const el = fixture.nativeElement as HTMLElement;
+      expect(el.querySelector('app-selector-lineas .dlg-paso')!.textContent!.trim()).toBe('2');
+      expect(el.querySelector('app-selector-lineas')!.textContent)
+        .toContain('Seleccione las líneas que este instructor puede dictar. Debe elegir al menos una.');
+      expect(el.querySelector('output.sel-contador')!.textContent!.trim()).toBe('0 seleccionadas');
+    });
+
+    it('marcar líneas actualiza el contador y el perfil', async () => {
+      const { component, fixture } = await setupTestBed({ rol: 'Instructor' });
+      const el = fixture.nativeElement as HTMLElement;
+      el.querySelectorAll<HTMLInputElement>('.sel-casilla')[0].click();
+      el.querySelectorAll<HTMLInputElement>('.sel-casilla')[1].click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(component.perfil.lineas).toEqual(['Judo', 'Natación']);
+      expect(el.querySelector('output.sel-contador')!.textContent!.trim()).toBe('2 seleccionadas');
+    });
+
+    it('al aceptar sin líneas: no envía, el botón NO está deshabilitado y aparece el error', async () => {
+      const { component, fixture, perfilSpy } = await setupTestBed({ rol: 'Instructor' });
+      const el = fixture.nativeElement as HTMLElement;
+      expect(el.querySelector('[role="alert"].sel-error')).toBeNull();
+
+      // Datos obligatorios completos: lo único que falta son las líneas.
+      Object.assign(component.perfil, { nombre: 'Instructor Ficticio', correo: 'ficticio@example.com', id: '123' });
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(boton(el).disabled).toBeFalse();
+
+      component.onSubmit({} as any);
+      fixture.detectChanges();
+
+      expect(perfilSpy.registrarInstructor).not.toHaveBeenCalled();
+      expect(el.querySelector('.sel-contenedor.con-error')).not.toBeNull();
+      expect(el.querySelector('[role="alert"].sel-error')!.textContent).toContain('Seleccione al menos una línea');
+      expect(el.querySelector('[role="alert"].sel-error mat-icon')!.textContent!.trim()).toBe('error_outline');
+      expect(boton(el).disabled).toBeFalse();
+      // El foco pasa al selector para que el error se vea y se anuncie.
+      expect(document.activeElement!.matches('.sel-casilla')).toBeTrue();
+    });
+
+    it('antes de intentar aceptar no hay error, y al elegir una línea el error desaparece', async () => {
+      const { component, fixture, perfilSpy } = await setupTestBed({ rol: 'Instructor' });
+      perfilSpy.registrarInstructor.and.returnValue(of({ ...mockPerfil, id: 7 } as any));
+      const el = fixture.nativeElement as HTMLElement;
+      expect(component.mostrarErrorLineas).toBeFalse();
+      component.onSubmit({} as any);
+      fixture.detectChanges();
+      expect(component.mostrarErrorLineas).toBeTrue();
+
+      el.querySelectorAll<HTMLInputElement>('.sel-casilla')[0].click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(el.querySelector('.sel-error')).toBeNull();
+      expect(el.querySelector('.sel-contenedor.con-error')).toBeNull();
+
+      component.onSubmit({} as any);
+      expect(perfilSpy.registrarInstructor).toHaveBeenCalledTimes(1);
+    });
+
+    it('el grupo de casillas está etiquetado y cada línea es una casilla', async () => {
+      const { fixture } = await setupTestBed({ rol: 'Instructor' });
+      const el = fixture.nativeElement as HTMLElement;
+      const grupo = el.querySelector('[role="group"]')!;
+      expect(el.querySelector(`#${grupo.getAttribute('aria-labelledby')}`)!.textContent).toContain('Líneas deportivas');
+      expect(el.querySelectorAll('input[type="checkbox"].sel-casilla').length).toBe(2);
+    });
   });
 
   it('al editar se puede elegir Contratista y no aparecen campos de vínculo', async () => {
