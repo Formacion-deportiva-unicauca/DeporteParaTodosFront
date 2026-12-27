@@ -1,0 +1,24 @@
+<!-- Barra compacta (paso + título + contador): es lo único que queda fijo al desplazar el cuerpo del diálogo. -->
+<div class="sel-barra">
+  <span *ngIf="paso" class="dlg-paso" aria-hidden="true">{{ paso }}</span>
+  <h3 [id]="idTitulo" class="dlg-seccion-titulo">Líneas deportivas</h3>
+  <output class="sel-contador">{{ textoContador }}</output>
+</div>
+<p [id]="idAyuda" class="dlg-seccion-ayuda sel-ayuda">
+  Seleccione las líneas que este instructor puede dictar.<ng-container *ngIf="requerido"> Debe elegir al menos una.</ng-container>
+</p>
+
+<div class="sel-contenedor" [class.con-error]="mostrarError" role="group"
+     [attr.aria-labelledby]="idTitulo" [attr.aria-describedby]="descritoPor">
+  <label *ngFor="let linea of opciones" class="sel-chip" [class.marcado]="estaMarcada(linea)">
+    <input type="checkbox" class="sel-casilla" [checked]="estaMarcada(linea)" [disabled]="deshabilitado"
+           [attr.aria-invalid]="mostrarError ? 'true' : null" (change)="alternar(linea)" (blur)="tocado()">
+    <mat-icon class="sel-icono" aria-hidden="true">{{ estaMarcada(linea) ? 'check' : 'add' }}</mat-icon>
+    <span class="sel-texto">{{ linea }}</span>
+  </label>
+</div>
+
+<p *ngIf="mostrarError" [id]="idError" class="sel-error" role="alert">
+  <mat-icon aria-hidden="true">error_outline</mat-icon>
+  <span>Seleccione al menos una línea</span>
+</p>

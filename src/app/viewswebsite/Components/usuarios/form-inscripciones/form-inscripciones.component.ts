@@ -1,4 +1,4 @@
-import { Component, Inject, OnDestroy, OnInit, Optional } from '@angular/core';
+import { Component, Inject, OnDestroy, OnInit, Optional, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Router } from '@angular/router';
@@ -16,7 +16,7 @@ import { AlumnoService } from 'src/app/services/alumno.service';
 import { AlumnoDTO } from 'src/app/Models/DTOs/alumno-dto';
 import { CatalogoService } from 'src/app/services/catalogo.service';
 import { DeporteService } from 'src/app/services/deporte.service';
-import { MatChipsModule } from '@angular/material/chips';
+import { SelectorLineasComponent } from 'src/app/shared/selector-lineas/selector-lineas.component';
 import { Subscription } from 'rxjs';
 import {
   TIPOS_VINCULO,
@@ -39,7 +39,7 @@ type EstadoBusqueda = 'busqueda' | 'encontrado' | 'no_encontrado' | 'rol_invalid
     MatFormFieldModule,
     MatCardModule,
     MatIconModule,
-    MatChipsModule,
+    SelectorLineasComponent,
     FormsModule,
     MatDialogModule
   ],
@@ -141,6 +141,15 @@ export class FormInscripcionesComponent implements OnInit, OnDestroy {
     return !this.isEditing && this.esInstructor && !this.perfil.lineas?.length;
   }
 
+  /** El usuario intentó aceptar sin ninguna línea: el selector se marca en error hasta que elija una. */
+  private intentoSinLineas = false;
+
+  @ViewChild(SelectorLineasComponent) private selectorLineas?: SelectorLineasComponent;
+
+  get mostrarErrorLineas(): boolean {
+    return this.intentoSinLineas && this.faltanLineas;
+  }
+
   get pideFacultadYPrograma(): boolean {
     return !this.isEditing && !this.esInstructor && requiereFacultadYPrograma(this.perfil.tipoAlumno);
   }
@@ -217,6 +226,13 @@ export class FormInscripcionesComponent implements OnInit, OnDestroy {
   }
 
   onSubmit(form: NgForm) {
+    // Instructor sin líneas: no se envía; el botón no se deshabilita, se explica el motivo en el selector.
+    if (this.faltanLineas) {
+      this.intentoSinLineas = true;
+      this.selectorLineas?.enfocar();
+      return;
+    }
+
     if (this.dialogData?.modo === 'editar') {
       this.alumnoService.actualizarAlumno(this.dialogData.alumno!.id, {
         nombre: this.perfil.nombre,

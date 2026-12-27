@@ -244,6 +244,19 @@ html .dlg-titulo {
 }
 html .dlg-cabecera .dlg-titulo.mat-mdc-dialog-title::before,
 html .dlg-titulo.mat-mdc-dialog-title::before { display: none; }
+/* Fila título + etiqueta informativa de rol; en pantallas angostas se apilan (título arriba, etiqueta debajo). */
+html .dlg-cabecera .dlg-cabecera-texto { flex: 1 1 auto; min-width: 0; }
+html .dlg-titulo-fila { display: flex; flex-wrap: wrap; align-items: center; gap: 0.15rem 0.85rem; }
+html .dlg-etiqueta {
+  display: inline-block;
+  padding: 0.2rem 0.7rem;
+  border: 1px solid #c9c9c9;
+  border-radius: var(--radio-total);
+  color: var(--color-neutro-texto);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+}
 html .dlg-subtitulo {
   margin: 0;
   font-size: var(--texto-cuerpo-3);
@@ -370,6 +383,7 @@ html .dlg-cuerpo { flex: 1 1 auto; min-height: 0; }
   html .mat-mdc-dialog-surface { border-radius: 0 !important; }
   html .dialog-content { padding: 1.5rem 1rem 1rem; }
   html .dlg-cabecera { padding: 1.1rem 1rem 0.9rem; }
+  html .dlg-titulo-fila { flex-direction: column; align-items: flex-start; }
   html .dlg-cuerpo { padding: 1rem; max-height: none; }
   html .dlg-pie { padding: 0.9rem 1rem; }
   html .form-buttons,
