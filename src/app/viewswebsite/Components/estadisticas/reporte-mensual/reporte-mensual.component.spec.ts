@@ -160,9 +160,9 @@ describe('ReporteMensualComponent', () => {
     crear();
     servicio.getMensual.calls.reset();
 
-    poner('f-disciplina', 'Voleibol');
-    poner('f-modalidad', 'Semillero');
-    poner('f-publico', 'MIXTO');
+    poner('f-deporte', 'Voleibol');
+    poner('f-categoria', 'Semillero');
+    poner('f-dirigido', 'MIXTO');
     poner('f-genero', 'F');
     poner('f-facultad', 'Ingeniería');
     expect(servicio.getMensual).not.toHaveBeenCalled();                  // aún no se aplican
@@ -177,9 +177,180 @@ describe('ReporteMensualComponent', () => {
     expect(f.genero).toBe('F');
     expect(f.facultad).toBe('Ingeniería');
     const etiquetas = qa('.etiqueta-filtro').map(e => e.textContent ?? '');
-    expect(etiquetas.some(e => e.includes('Disciplina: Voleibol'))).toBeTrue();
+    expect(etiquetas.some(e => e.includes('Deporte: Voleibol'))).toBeTrue();
     expect(etiquetas.some(e => e.includes('Género: Mujeres'))).toBeTrue();
-    expect(etiquetas.some(e => e.includes('Público del curso: Toda la comunidad'))).toBeTrue();
+    expect(etiquetas.some(e => e.includes('Dirigido a: Abierto a toda la comunidad'))).toBeTrue();
+  });
+
+  // ── Filtros más claros ────────────────────────────────────────────────────
+
+  describe('filtros más claros', () => {
+    const principales = (): string[] => qa('form.filtros > .filtros-campos:not(.mas-filtros) .campo > label').map(l => (l.textContent ?? '').trim());
+
+    it('la fila principal tiene Mes, Deporte, Categoría y Dirigido a, cada campo con su etiqueta asociada', () => {
+      crear();
+      expect(principales()).toEqual(['Mes', 'Deporte', 'Categoría', 'Dirigido a']);
+      for (const id of ['f-mes', 'f-deporte', 'f-categoria', 'f-dirigido']) {
+        expect(q('label[for="' + id + '"]')).withContext(id).not.toBeNull();
+        expect(q('#' + id)).withContext(id).not.toBeNull();
+      }
+      expect(texto()).not.toContain('Disciplina');
+      expect(texto()).not.toContain('Modalidad');
+      expect(texto()).not.toContain('Público del curso');
+    });
+
+    it('Categoría arranca en "Todas" y Dirigido a en "Cualquier público" (sin filtro)', () => {
+      crear();
+      const categoria = q<HTMLSelectElement>('#f-categoria');
+      const dirigido = q<HTMLSelectElement>('#f-dirigido');
+      expect(categoria.selectedOptions[0].textContent!.trim()).toBe('Todas');
+      expect(dirigido.selectedOptions[0].textContent!.trim()).toBe('Cualquier público');
+      expect(servicio.getMensual.calls.mostRecent().args[0].modalidad).toBe('');
+      expect(servicio.getMensual.calls.mostRecent().args[0].publico).toBe('');
+    });
+
+    it('Dirigido a ofrece las tres opciones con sus textos y el texto de ayuda asociado al campo', () => {
+      crear();
+      const dirigido = q<HTMLSelectElement>('#f-dirigido');
+      expect(Array.from(dirigido.options).map(o => [o.value, (o.textContent ?? '').trim()])).toEqual([
+        ['', 'Cualquier público'], ['ESTUDIANTE', 'Solo para estudiantes'], ['FUNCIONARIO', 'Solo para funcionarios'],
+        ['MIXTO', 'Abierto a toda la comunidad']]);
+      expect(dirigido.getAttribute('aria-describedby')).toBe('ayuda-dirigido');
+      expect(q('#ayuda-dirigido').textContent).toContain('Se refiere a para quién se creó el curso, no a quién asistió.');
+    });
+
+    it('con los valores por defecto no hay etiquetas ni botón "Limpiar filtros"', () => {
+      crear();
+      expect(qa('.etiqueta-filtro').length).toBe(0);
+      expect(q('.aplicados')).toBeNull();
+    });
+
+    it('con filtros aplicados: etiquetas con lo aplicado y "Limpiar filtros" debajo del formulario', () => {
+      crear();
+      poner('f-deporte', 'Voleibol');
+      poner('f-categoria', 'Recreativo');
+      aplicar();
+      const etiquetas = qa('.etiqueta-filtro').map(e => (e.textContent ?? '').trim());
+      expect(etiquetas).toContain('Deporte: Voleibol');
+      expect(etiquetas).toContain('Categoría: Recreativo');
+      expect(etiquetas.some(e => e.includes('Todas') || e.includes('Cualquier público'))).toBeFalse();
+      expect(q('.aplicados .btn-limpiar').textContent!.trim()).toBe('Limpiar filtros');
+    });
+
+    it('elegir y volver al valor por defecto deja de contar como filtro', () => {
+      crear();
+      poner('f-categoria', 'Semillero');
+      aplicar();
+      expect(qa('.etiqueta-filtro').length).toBeGreaterThan(0);
+      poner('f-categoria', '');
+      aplicar();
+      expect(qa('.etiqueta-filtro').length).toBe(0);
+      expect(q('.aplicados')).toBeNull();
+    });
+
+    describe('"Más filtros"', () => {
+      const boton = (): HTMLButtonElement => q<HTMLButtonElement>('#boton-mas-filtros');
+      const panel = (): HTMLElement => q('#mas-filtros');
+
+      it('empieza cerrado: botón con aria-expanded="false" y el panel oculto', () => {
+        crear();
+        expect(boton().getAttribute('aria-expanded')).toBe('false');
+        expect(boton().getAttribute('aria-controls')).toBe('mas-filtros');
+        expect(panel().hidden).toBeTrue();
+        expect(qa('.contador-filtros').length).toBe(0);
+      });
+
+      it('al pulsarlo se abre y se cierra, con aria-expanded al día; adentro están Género, Facultad y Vínculo', () => {
+        crear();
+        boton().click();
+        detectar();
+        expect(boton().getAttribute('aria-expanded')).toBe('true');
+        expect(panel().hidden).toBeFalse();
+        const etiquetas = qa('#mas-filtros .campo > label, #mas-filtros legend').map(l => (l.textContent ?? '').trim());
+        expect(etiquetas.slice(0, 3)).toEqual(['Género', 'Facultad', 'Vínculo']);
+        boton().click();
+        detectar();
+        expect(boton().getAttribute('aria-expanded')).toBe('false');
+        expect(panel().hidden).toBeTrue();
+      });
+
+      it('cerrado, el botón muestra cuántos filtros de la sección tienen valor', () => {
+        crear();
+        poner('f-genero', 'F');
+        poner('f-facultad', 'Salud');
+        expect(boton().getAttribute('aria-expanded')).toBe('false');
+        expect(q('.contador-filtros').textContent).toContain('2');
+        poner('f-facultad', '');
+        expect(q('.contador-filtros').textContent).toContain('1');
+        poner('f-genero', '');
+        expect(qa('.contador-filtros').length).toBe(0);
+      });
+
+      it('"Limpiar filtros" deja el contador en cero', () => {
+        crear();
+        poner('f-genero', 'M');
+        aplicar();
+        q<HTMLButtonElement>('.aplicados .btn-limpiar').click();
+        detectar();
+        expect(qa('.contador-filtros').length).toBe(0);
+      });
+
+      it('el aviso de la facultad usa un elemento semántico (<output>), no un role="status" suelto', () => {
+        crear();
+        poner('f-facultad', 'Salud');
+        expect(q('#ayuda-facultad').tagName).toBe('OUTPUT');
+        expect(q('#ayuda-facultad').hasAttribute('role')).toBeFalse();
+      });
+    });
+
+    describe('ayudas de la tabla', () => {
+      it('una línea corta sobre la tabla explica Inscritos y Atenciones', () => {
+        crear();
+        expect(q('.ayuda-tabla').textContent!.trim()).toBe(
+          'Inscritos: personas matriculadas este mes. Atenciones: cada vez que una persona asistió a una clase.');
+      });
+
+      it('"?" en los encabezados de Inscritos y Atenciones: botones con nombre accesible que muestran un tooltip al enfocarse y se cierran con Escape', () => {
+        crear();
+        const botones = qa('.tabla-detalle .ayuda-grupo') as HTMLButtonElement[];
+        expect(botones.length).toBe(2);
+        expect(botones.map(b => b.getAttribute('aria-label'))).toEqual(['¿Qué significa Inscritos?', '¿Qué significa Atenciones?']);
+        expect(q('[role="tooltip"]')).toBeNull();
+
+        botones[1].dispatchEvent(new Event('focus'));
+        detectar();
+        const tip = q('[role="tooltip"]');
+        expect(tip.textContent).toContain('Cada vez que una persona asistió a una clase');
+        expect(botones[1].getAttribute('aria-describedby')).toBe(tip.id);
+
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+        detectar();
+        expect(q('[role="tooltip"]')).toBeNull();
+        expect(botones[1].getAttribute('aria-describedby')).toBeNull();
+
+        botones[0].dispatchEvent(new Event('focus'));
+        detectar();
+        expect(q('[role="tooltip"]').textContent).toContain('sin lista de espera');
+        botones[0].dispatchEvent(new Event('blur'));
+        detectar();
+        expect(q('[role="tooltip"]')).toBeNull();
+      });
+
+      it('el texto largo está en un bloque plegable "¿Cómo se calcula?", cerrado por defecto', () => {
+        crear();
+        const bloque = q<HTMLDetailsElement>('details.como-se-calcula');
+        expect(bloque.querySelector('summary')!.textContent!.trim()).toBe('¿Cómo se calcula?');
+        expect(bloque.open).toBeFalse();
+        expect(bloque.textContent).toContain('Atención = una asistencia presente');
+        expect(texto()).toContain('Atenciones');                         // se conserva el término institucional
+      });
+
+      it('los totales de la tabla no cambian con las ayudas', () => {
+        crear();
+        expect(q('.tabla-detalle tfoot').textContent).toContain('1.100');
+        expect(qa('.tabla-detalle tbody tr').length).toBe(2);
+      });
+    });
   });
 
   it('vínculo: se marcan los que se quieren, en el orden de siempre, y "Agrupar como Funcionarios" se envía aparte', () => {
@@ -222,7 +393,7 @@ describe('ReporteMensualComponent', () => {
     aplicar();
     servicio.getMensual.calls.reset();
 
-    q<HTMLButtonElement>('form.filtros .btn-secundario').click();
+    q<HTMLButtonElement>('.aplicados .btn-limpiar').click();
     detectar();
 
     const f = servicio.getMensual.calls.mostRecent().args[0];
@@ -425,13 +596,13 @@ describe('ReporteMensualComponent', () => {
 
   it('exportar PDF solo está disponible con el reporte listo; Excel queda como pendiente explícito', () => {
     crear();
-    const pdf = qa('.filtros-acciones .btn-secundario')[1] as HTMLButtonElement;
+    const pdf = qa('.filtros-acciones .btn-secundario')[0] as HTMLButtonElement;
     expect(pdf.textContent).toContain('Exportar PDF');
     expect(pdf.disabled).toBeFalse();
     expect(texto()).toContain('La exportación a Excel está pendiente');
 
     servicio.getMensual.and.returnValue(of(reporte(VACIO)));
     aplicar();
-    expect((qa('.filtros-acciones .btn-secundario')[1] as HTMLButtonElement).disabled).toBeTrue();
+    expect((qa('.filtros-acciones .btn-secundario')[0] as HTMLButtonElement).disabled).toBeTrue();
   });
 });

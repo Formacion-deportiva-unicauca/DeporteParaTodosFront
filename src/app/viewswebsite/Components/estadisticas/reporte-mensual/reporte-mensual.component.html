@@ -26,26 +26,39 @@
           </select>
         </div>
         <div class="campo">
-          <label for="f-disciplina">Disciplina</label>
-          <select id="f-disciplina" class="control" formControlName="disciplina">
-            <option value="">Todas</option>
+          <label for="f-deporte">Deporte</label>
+          <select id="f-deporte" class="control" formControlName="disciplina">
+            <option value="">Todos</option>
             <option *ngFor="let d of opciones?.disciplinas" [value]="d">{{ d }}</option>
           </select>
         </div>
         <div class="campo">
-          <label for="f-modalidad">Modalidad</label>
-          <select id="f-modalidad" class="control" formControlName="modalidad">
+          <label for="f-categoria">Categoría</label>
+          <select id="f-categoria" class="control" formControlName="modalidad">
             <option value="">Todas</option>
             <option *ngFor="let m of opciones?.modalidades" [value]="m">{{ m }}</option>
           </select>
         </div>
         <div class="campo">
-          <label for="f-publico">Público del curso</label>
-          <select id="f-publico" class="control" formControlName="publico">
-            <option value="">Todos</option>
-            <option *ngFor="let p of opciones?.publicos" [value]="p">{{ nombrePublico(p) }}</option>
+          <label for="f-dirigido">Dirigido a</label>
+          <select id="f-dirigido" class="control" formControlName="publico" aria-describedby="ayuda-dirigido">
+            <option value="">{{ dirigidoA('') }}</option>
+            <option *ngFor="let p of opciones?.publicos" [value]="p">{{ dirigidoA(p) }}</option>
           </select>
+          <p id="ayuda-dirigido" class="ayuda">Se refiere a para quién se creó el curso, no a quién asistió.</p>
         </div>
+      </div>
+
+      <!-- Más filtros: cerrado por defecto; el contador avisa cuántos tienen valor aunque esté cerrado -->
+      <div class="mas-filtros-barra">
+        <button type="button" class="btn-texto" id="boton-mas-filtros" aria-controls="mas-filtros"
+                [attr.aria-expanded]="masFiltrosAbierto" (click)="alternarMasFiltros()">
+          <mat-icon aria-hidden="true">{{ masFiltrosAbierto ? 'expand_less' : 'expand_more' }}</mat-icon>
+          Más filtros
+          <span class="contador-filtros" *ngIf="masFiltrosActivos">{{ masFiltrosActivos }}<span class="solo-lectores"> {{ masFiltrosActivos === 1 ? 'activo' : 'activos' }}</span></span>
+        </button>
+      </div>
+      <div id="mas-filtros" class="filtros-campos mas-filtros" [hidden]="!masFiltrosAbierto">
         <div class="campo">
           <label for="f-genero">Género</label>
           <select id="f-genero" class="control" formControlName="genero">
@@ -60,7 +73,7 @@
             <option value="">Todas</option>
             <option *ngFor="let f of opciones?.facultades" [value]="f">{{ f }}</option>
           </select>
-          <p id="ayuda-facultad" class="ayuda" role="status" *ngIf="facultadSeleccionada">{{ avisoFacultad }}</p>
+          <output id="ayuda-facultad" class="ayuda" *ngIf="facultadSeleccionada">{{ avisoFacultad }}</output>
         </div>
         <fieldset class="campo grupo-vinculo">
           <legend>Vínculo</legend>
@@ -76,11 +89,11 @@
           </label>
         </fieldset>
       </div>
+
       <div class="filtros-acciones">
         <button type="submit" class="btn-principal" [disabled]="estado === 'cargando'">
           <mat-icon aria-hidden="true">filter_alt</mat-icon> Aplicar
         </button>
-        <button type="button" class="btn-secundario" (click)="limpiar()" [disabled]="estado === 'cargando'">Limpiar filtros</button>
         <button type="button" class="btn-secundario" (click)="exportarPDF()" [disabled]="estado !== 'listo' || exportando">
           <mat-icon aria-hidden="true">picture_as_pdf</mat-icon> {{ exportando ? 'Generando PDF…' : 'Exportar PDF' }}
         </button>
@@ -88,10 +101,13 @@
       <p class="ayuda">La exportación a Excel está pendiente.</p>
     </form>
 
-    <!-- Filtros activos: etiquetas que se pueden quitar -->
-    <ul class="etiquetas" *ngIf="reporte && hayFiltrosAplicados" aria-label="Filtros aplicados">
-      <li *ngFor="let f of filtrosAplicadosTexto"><span class="etiqueta-filtro">{{ f.nombre }}: <strong>{{ f.valor }}</strong></span></li>
-    </ul>
+    <!-- Lo aplicado: solo lo que se aparta de los valores por defecto ("Todas", "Cualquier público"), y el botón para limpiarlo -->
+    <div class="aplicados" *ngIf="hayQueLimpiar">
+      <ul class="etiquetas" *ngIf="reporte && hayFiltrosAplicados" aria-label="Filtros aplicados">
+        <li *ngFor="let f of filtrosAplicadosTexto"><span class="etiqueta-filtro">{{ f.nombre }}: <strong>{{ f.valor }}</strong></span></li>
+      </ul>
+      <button type="button" class="btn-secundario btn-limpiar" (click)="limpiar()" [disabled]="estado === 'cargando'">Limpiar filtros</button>
+    </div>
 
     <!-- Cargando -->
     <div *ngIf="estado === 'cargando'" class="estado-carga" aria-busy="true">
@@ -262,17 +278,28 @@
       </section>
 
       <!-- Detalle por curso -->
-      <section aria-labelledby="titulo-detalle">
+      <section #seccionDetalle class="seccion-detalle" aria-labelledby="titulo-detalle">
         <h2 id="titulo-detalle" class="titulo-seccion">Detalle por curso</h2>
-        <div class="tabla-container" tabindex="0" role="region" aria-label="Tabla de detalle por curso">
+        <p class="ayuda-tabla">Inscritos: personas matriculadas este mes. Atenciones: cada vez que una persona asistió a una clase.</p>
+        <div class="tabla-container" tabindex="0" role="region" aria-label="Tabla de detalle por curso" (scroll)="cerrarAyuda()">
           <table class="tabla-reporte tabla-detalle">
             <thead>
               <tr>
-                <th scope="col" rowspan="2">Modalidad</th>
+                <th scope="col" rowspan="2">Categoría</th>
                 <th scope="col" rowspan="2">Curso</th>
                 <th scope="col" rowspan="2">Público</th>
-                <th scope="colgroup" colspan="3" class="grupo">Inscritos</th>
-                <th scope="colgroup" colspan="3" class="grupo">Atenciones</th>
+                <th scope="colgroup" colspan="3" class="grupo">Inscritos
+                  <button type="button" class="ayuda-grupo" #ayudaInscritos aria-label="¿Qué significa Inscritos?"
+                          [attr.aria-describedby]="ayudaAbierta === 'inscritos' ? 'tooltip-ayuda' : null"
+                          (mouseenter)="abrirAyuda('inscritos', ayudaInscritos, seccionDetalle)" (focus)="abrirAyuda('inscritos', ayudaInscritos, seccionDetalle)"
+                          (click)="abrirAyuda('inscritos', ayudaInscritos, seccionDetalle)" (mouseleave)="cerrarAyuda()" (blur)="cerrarAyuda()">?</button>
+                </th>
+                <th scope="colgroup" colspan="3" class="grupo">Atenciones
+                  <button type="button" class="ayuda-grupo" #ayudaAtenciones aria-label="¿Qué significa Atenciones?"
+                          [attr.aria-describedby]="ayudaAbierta === 'atenciones' ? 'tooltip-ayuda' : null"
+                          (mouseenter)="abrirAyuda('atenciones', ayudaAtenciones, seccionDetalle)" (focus)="abrirAyuda('atenciones', ayudaAtenciones, seccionDetalle)"
+                          (click)="abrirAyuda('atenciones', ayudaAtenciones, seccionDetalle)" (mouseleave)="cerrarAyuda()" (blur)="cerrarAyuda()">?</button>
+                </th>
               </tr>
               <tr>
                 <th scope="col" class="num">Hombres</th><th scope="col" class="num">Mujeres</th><th scope="col" class="num">Total</th>
@@ -297,7 +324,12 @@
             </tfoot>
           </table>
         </div>
-        <p class="nota">{{ definiciones }}</p>
+        <div *ngIf="ayudaAbierta" id="tooltip-ayuda" role="tooltip" class="tooltip-ayuda"
+             [style.top.px]="posicionAyuda.top" [style.left.px]="posicionAyuda.left">{{ textosAyuda[ayudaAbierta] }}</div>
+        <details class="como-se-calcula">
+          <summary>¿Cómo se calcula?</summary>
+          <p class="nota">{{ definiciones }}</p>
+        </details>
       </section>
     </ng-container>
   </div>

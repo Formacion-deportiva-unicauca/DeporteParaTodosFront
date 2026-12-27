@@ -29,27 +29,39 @@
 .btn-secundario { border: 2px solid var(--color-primario); background: #fff; color: var(--color-primario); }
 .btn-secundario:hover:not(:disabled) { background: var(--color-tonal-95); }
 .btn-principal:disabled, .btn-secundario:disabled { border-color: #c9c9d1; background: #e9e9ee; color: #6b6b78; cursor: not-allowed; }
-.btn-principal:focus-visible, .btn-secundario:focus-visible, .control:focus-visible, .casilla:focus-visible, a:focus-visible { outline: 3px solid var(--color-terciario); outline-offset: 2px; }
+.btn-principal:focus-visible, .btn-secundario:focus-visible, .btn-texto:focus-visible, .ayuda-grupo:focus-visible, summary:focus-visible, .control:focus-visible,
+.casilla:focus-visible, a:focus-visible { outline: 3px solid var(--color-terciario); outline-offset: 2px; }
 
 /* Filtros */
 /* Tarjetas blancas */
 .filtros, .cifra, .vacio, .graficas, .tabla-container { border-radius: var(--radio-tarjeta); background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12); }
 .filtros { margin-bottom: 1rem; padding: 1rem 1.25rem 1.25rem; }
 .filtros-cabecera { display: flex; align-items: baseline; gap: 0.75rem; margin-bottom: 0.75rem; }
-.filtros-campos { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; }
+.filtros-campos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.4fr); gap: 1rem; }
 .campo { display: flex; flex-direction: column; gap: 0.25rem; min-width: 0; margin: 0; padding: 0; border: 0; }
 .campo label, .campo legend { font-size: var(--texto-caption); font-weight: 600; color: var(--color-primario); }
 .control { width: 100%; min-height: 52px; padding: 0 0.75rem; border: 1px solid #9a9aa6; border-radius: var(--radio-campo); background: #fff; font: inherit; color: var(--color-neutro-texto); }
-.ayuda { margin: 0.25rem 0 0; font-size: var(--texto-caption); color: var(--color-neutro-texto); }
+.ayuda { display: block; margin: 0.25rem 0 0; font-size: var(--texto-caption); color: var(--color-neutro-texto); }
+[hidden] { display: none !important; }
 .grupo-vinculo { grid-column: span 2; }
 .casillas { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; }
 .casilla-etiqueta { display: inline-flex; align-items: center; gap: 0.4rem; min-height: 36px; font-size: var(--texto-cuerpo-3); font-weight: 400 !important; color: var(--color-neutro-texto) !important; cursor: pointer; }
 .casilla { width: 22px; height: 22px; accent-color: var(--color-primario); cursor: pointer; }
 .filtros-acciones { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1rem; }
 
+/* Más filtros: botón de texto con contador y panel plegable */
+.mas-filtros-barra { margin-top: 0.5rem; }
+.btn-texto { display: inline-flex; align-items: center; gap: 0.25rem; min-height: 44px; padding: 0 0.75rem 0 0.25rem; border: 0; border-radius: var(--radio-total); background: transparent;
+  font-family: var(--fuente-titulos); font-size: var(--texto-boton-2); font-weight: 600; color: var(--color-primario); cursor: pointer; }
+.btn-texto:hover { background: var(--color-tonal-95); }
+.contador-filtros { min-width: 1.5rem; padding: 0 0.45rem; border-radius: var(--radio-total); background: var(--color-primario); color: var(--color-sobre-primario); font-size: 12px; line-height: 1.5rem; text-align: center; }
+.mas-filtros { margin-top: 0.5rem; padding-top: 1rem; border-top: 1px solid #e3e3e8; }
+
 /* Etiquetas de filtros aplicados */
-.etiquetas { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0 0 1rem; padding: 0; list-style: none; }
-.etiqueta-filtro { display: inline-flex; padding: 0.25rem 0.75rem; border-radius: var(--radio-total); background: var(--color-tonal-95); color: var(--color-primario); font-size: var(--texto-caption); }
+.aplicados { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; margin: 0 0 1rem; }
+.etiquetas { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
+.etiqueta-filtro { display: inline-flex; gap: 0.3em; max-width: 100%; padding: 0.25rem 0.75rem; border-radius: var(--radio-total); background: var(--color-tonal-95); color: var(--color-primario); font-size: var(--texto-caption); overflow-wrap: anywhere; }
+.btn-limpiar { min-height: 40px; }
 
 /* Avisos y estados */
 .banner { display: flex; align-items: flex-start; gap: 0.75rem; margin-bottom: 1rem; padding: 0.9rem 1.1rem; border-left: 4px solid; border-radius: var(--radio-pequeno); }
@@ -103,6 +115,15 @@
 .tabla-reporte tfoot th, .tabla-reporte tfoot td { border-top: 2px solid var(--color-primario); border-bottom: 0; background: var(--color-tonal-95); font-weight: 700; color: var(--color-primario); }
 .tabla-detalle { min-width: 820px; }
 .nota { font-size: var(--texto-caption); color: var(--color-neutro-texto); }
+.seccion-detalle { position: relative; }
+.ayuda-tabla { margin: 0.25rem 0 0.75rem; font-size: var(--texto-cuerpo-3); color: var(--color-neutro-texto); }
+.ayuda-grupo { width: 24px; height: 24px; margin-left: 0.35rem; padding: 0; border: 1.5px solid var(--color-primario); border-radius: 50%; background: #fff; color: var(--color-primario);
+  font: 700 14px/1 var(--fuente-titulos); cursor: pointer; vertical-align: middle; }
+.ayuda-grupo:hover { background: var(--color-tonal-95); }
+.tooltip-ayuda { position: absolute; z-index: 5; width: min(280px, 100%); padding: 0.6rem 0.8rem; border-radius: var(--radio-pequeno); background: var(--color-primario); color: var(--color-sobre-primario);
+  font-size: var(--texto-caption); line-height: 1.4; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25); }
+.como-se-calcula { margin-top: 0.75rem; }
+.como-se-calcula summary { display: flex; align-items: center; min-height: 44px; font-family: var(--fuente-titulos); font-weight: 600; color: var(--color-primario); cursor: pointer; }
 .solo-lectores { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* Pantallas medianas: con el menú lateral abierto no caben cuatro columnas ni dos gráficas lado a lado */
@@ -118,5 +139,5 @@
 }
 @media (max-width: 575.98px) {
   .filtros-campos, .cifras { grid-template-columns: minmax(0, 1fr); }
-  .filtros-acciones .btn-principal, .filtros-acciones .btn-secundario { width: 100%; }
+  .filtros-acciones .btn-principal, .filtros-acciones .btn-secundario, .btn-limpiar { width: 100%; }
 }

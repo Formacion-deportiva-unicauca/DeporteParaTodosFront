@@ -85,6 +85,22 @@ export function nombrePublico(publico: string | null | undefined): string {
   }
 }
 
+/** Texto de "Dirigido a" (para quién se creó el curso): el valor sin filtro se muestra como "Cualquier público". */
+export const CUALQUIER_PUBLICO = 'Cualquier público';
+export function etiquetaDirigidoA(publico: string | null | undefined): string {
+  switch (publico) {
+    case 'ESTUDIANTE': return 'Solo para estudiantes';
+    case 'FUNCIONARIO': return 'Solo para funcionarios';
+    case 'MIXTO': return 'Abierto a toda la comunidad';
+    default: return CUALQUIER_PUBLICO;
+  }
+}
+
+/** Cuántos de los filtros de "Más filtros" (género, facultad, vínculo, agrupar) tienen un valor distinto del predeterminado. */
+export function filtrosAvanzadosActivos(f: FiltrosReporte): number {
+  return (f.genero ? 1 : 0) + (f.facultad ? 1 : 0) + (f.vinculos.length ? 1 : 0) + (f.agruparFuncionarios ? 1 : 0);
+}
+
 export function nombreGenero(genero: string): string {
   return genero === 'M' ? 'Hombres' : genero === 'F' ? 'Mujeres' : genero;
 }
@@ -92,9 +108,9 @@ export function nombreGenero(genero: string): string {
 /** Los filtros activos como texto legible, para las etiquetas de la pantalla y el encabezado del archivo exportado. */
 export function filtrosEnTexto(f: FiltrosReporte): { nombre: string; valor: string }[] {
   const lista: { nombre: string; valor: string }[] = [{ nombre: 'Mes', valor: etiquetaMes(f.mes) }];
-  if (f.disciplina) lista.push({ nombre: 'Disciplina', valor: f.disciplina });
-  if (f.modalidad) lista.push({ nombre: 'Modalidad', valor: f.modalidad });
-  if (f.publico) lista.push({ nombre: 'Público del curso', valor: nombrePublico(f.publico) });
+  if (f.disciplina) lista.push({ nombre: 'Deporte', valor: f.disciplina });
+  if (f.modalidad) lista.push({ nombre: 'Categoría', valor: f.modalidad });
+  if (f.publico) lista.push({ nombre: 'Dirigido a', valor: etiquetaDirigidoA(f.publico) });
   if (f.vinculos.length) lista.push({ nombre: 'Vínculo', valor: f.vinculos.join(', ') });
   if (f.agruparFuncionarios) lista.push({ nombre: 'Agrupado', valor: 'Funcionarios (docentes, administrativos y contratistas)' });
   if (f.genero) lista.push({ nombre: 'Género', valor: nombreGenero(f.genero) });
