@@ -8,16 +8,37 @@ import { SidenavStub } from 'src/app/testing/sidenav-stub';
 import { ReporteMensualComponent } from './reporte-mensual.component';
 import { ReporteMensualService } from 'src/app/services/reporte-mensual.service';
 import { PerfilService } from 'src/app/services/perfil.service';
+import { CatalogoService } from 'src/app/services/catalogo.service';
 import { AuthService } from 'src/app/services/auth.service';
 import { COLOR_GENERO } from 'src/app/shared/reporte-mensual-colores';
 import { NotificacionService } from 'src/app/shared/notificacion/notificacion.service';
-import { OpcionesReporteDTO, ReporteMensualDTO } from 'src/app/Models/DTOs/reporte-mensual-dto';
+import { ConteoGeneroDTO, DetalleDeporteDTO, OpcionesReporteDTO, ReporteMensualDTO, TotalGeneralDTO } from 'src/app/Models/DTOs/reporte-mensual-dto';
 import { AVISO_FACULTAD, mesActual, mesInicial } from 'src/app/shared/reporte-mensual.util';
 
 const OPCIONES: OpcionesReporteDTO = {
   primerMes: '2020-01', ultimoMes: '2020-03', disciplinas: ['Futbol', 'Voleibol'], modalidades: ['Recreativo', 'Seleccionado', 'Semillero'],
   publicos: ['ESTUDIANTE', 'FUNCIONARIO', 'MIXTO'], vinculos: ['Estudiante', 'Docente', 'Administrativo', 'Contratista'], facultades: ['Ingeniería', 'Salud'],
+  cursos: [
+    { categoria: 'Recreativo', curso: 'Ajedrez funcionarios', deporte: 'Ajedrez', publico: 'FUNCIONARIO' },
+    { categoria: 'Semillero', curso: 'Atletismo semillero', deporte: 'Atletismo', publico: 'ESTUDIANTE' },
+    { categoria: 'Recreativo', curso: 'Atletismo semillero', deporte: 'Atletismo', publico: 'MIXTO' },
+  ],
 };
+
+const conteo = (hombres: number, mujeres: number, sinDato = 0): ConteoGeneroDTO => ({ hombres, mujeres, sinDato, total: hombres + mujeres + sinDato });
+
+/** Datos ficticios del diseño: 4 deportes, un curso cada uno; total general 24 inscritos y 27 atenciones. */
+const DETALLE: DetalleDeporteDTO[] = [
+  { deporte: 'Ajedrez', cursos: [{ categoria: 'Recreativo', curso: 'Ajedrez funcionarios', publico: 'FUNCIONARIO', inscritos: conteo(2, 1), atenciones: conteo(4, 2) }],
+    subtotal: { inscritos: conteo(2, 1), atenciones: conteo(4, 2), personasDistintasInscritas: 3, personasDistintasAtendidas: 3 } },
+  { deporte: 'Atletismo', cursos: [{ categoria: 'Semillero', curso: 'Atletismo semillero', publico: 'ESTUDIANTE', inscritos: conteo(7, 3), atenciones: conteo(0, 1) }],
+    subtotal: { inscritos: conteo(7, 3), atenciones: conteo(0, 1), personasDistintasInscritas: 10, personasDistintasAtendidas: 1 } },
+  { deporte: 'Baloncesto', cursos: [{ categoria: 'Recreativo', curso: 'Baloncesto masculino', publico: 'MIXTO', inscritos: conteo(3, 3), atenciones: conteo(8, 8) }],
+    subtotal: { inscritos: conteo(3, 3), atenciones: conteo(8, 8), personasDistintasInscritas: 6, personasDistintasAtendidas: 6 } },
+  { deporte: 'Pesas', cursos: [{ categoria: 'Recreativo', curso: 'Acondicionamiento físico nivel básico', publico: 'MIXTO', inscritos: conteo(2, 3), atenciones: conteo(2, 2) }],
+    subtotal: { inscritos: conteo(2, 3), atenciones: conteo(2, 2), personasDistintasInscritas: 5, personasDistintasAtendidas: 4 } },
+];
+const TOTAL_GENERAL: TotalGeneralDTO = { inscritos: conteo(14, 10), atenciones: conteo(14, 13), personasDistintasInscritas: 24, personasDistintasAtendidas: 14 };
 
 const reporte = (extra: Partial<ReporteMensualDTO> = {}): ReporteMensualDTO => ({
   anio: 2026, mes: 10, filtros: null,
@@ -31,6 +52,7 @@ const reporte = (extra: Partial<ReporteMensualDTO> = {}): ReporteMensualDTO => (
     personasDistintasInscritas: 28, personasDistintasAtendidas: 25 },
   porVinculo: [{ vinculo: 'Estudiante', inscritos: 20, atenciones: 80 }, { vinculo: 'Docente', inscritos: 10, atenciones: 30 }],
   calidad: { clasesSinConfirmar: 2, atencionesSinInscripcion: 1 },
+  detallePorDeporte: DETALLE, totalGeneral: TOTAL_GENERAL,
   ...extra,
 });
 
@@ -39,6 +61,7 @@ const VACIO: Partial<ReporteMensualDTO> = {
   totales: { inscritosHombres: 0, inscritosMujeres: 0, inscritosTotal: 0, atencionesHombres: 0, atencionesMujeres: 0, atencionesTotal: 0,
     personasDistintasInscritas: 0, personasDistintasAtendidas: 0 },
   calidad: { clasesSinConfirmar: 0, atencionesSinInscripcion: 0 },
+  detallePorDeporte: [], totalGeneral: null,
 };
 
 /** Reporte mensual (solo Coordinador): estados, filtros combinables, gráficas con tabla equivalente y permisos. */
@@ -47,6 +70,7 @@ describe('ReporteMensualComponent', () => {
   let component: ReporteMensualComponent;
   let el: HTMLElement;
   let servicio: jasmine.SpyObj<ReporteMensualService>;
+  let catalogo: jasmine.SpyObj<CatalogoService>;
   let perfil$: BehaviorSubject<string>;
 
   const q = <T extends HTMLElement>(sel: string): T => el.querySelector(sel) as T;
@@ -70,6 +94,8 @@ describe('ReporteMensualComponent', () => {
   };
 
   beforeEach(async () => {
+    catalogo = jasmine.createSpyObj('CatalogoService', ['getProgramas']);
+    catalogo.getProgramas.and.returnValue(of(['Programa ficticio A', 'Programa ficticio B']));
     servicio = jasmine.createSpyObj('ReporteMensualService', ['getMensual', 'getOpciones']);
     servicio.getOpciones.and.returnValue(of(OPCIONES));
     servicio.getMensual.and.returnValue(of(reporte()));
@@ -79,6 +105,7 @@ describe('ReporteMensualComponent', () => {
       providers: [
         { provide: ReporteMensualService, useValue: servicio },
         { provide: PerfilService, useValue: { perfil$: perfil$.asObservable() } },
+        { provide: CatalogoService, useValue: catalogo },
         { provide: AuthService, useValue: { getProfile: () => ({ name: 'Ana Ruiz' }) } },
         { provide: NotificacionService, useValue: jasmine.createSpyObj('NotificacionService', ['exito', 'error', 'info']) },
       ],
@@ -92,13 +119,15 @@ describe('ReporteMensualComponent', () => {
   it('Coordinador: pide las opciones y el reporte del mes inicial una sola vez; el selector empieza en el primer mes con datos', () => {
     crear();
 
-    expect(servicio.getOpciones).toHaveBeenCalledTimes(1);
+    // 1.ª llamada: opciones generales (mes por defecto del backend); 2.ª: la lista de cursos del mes inicial elegido
+    expect(servicio.getOpciones).toHaveBeenCalledTimes(2);
     expect(servicio.getMensual).toHaveBeenCalledTimes(1);
     const mes = q<HTMLSelectElement>('#f-mes');
     const opciones = Array.from(mes.options).map(o => o.value);
     expect(opciones[opciones.length - 1]).toBe('2020-01');            // el más antiguo = primer mes con datos
     expect(opciones[0]).toBe(mesActual());
     expect(mes.value).toBe(mesInicial('2020-01'));                      // abre en el mes anterior
+    expect(mes.options[0].textContent!.trim()).toMatch(/^[A-Z][a-z]{2}\. \d{4}$/);  // "Nov. 2026": el año completo, sin cortarse
     expect(servicio.getMensual.calls.mostRecent().args[0].mes).toBe(mesInicial('2020-01'));
   });
 
@@ -112,7 +141,8 @@ describe('ReporteMensualComponent', () => {
     perfil$.next('Coordinador');
     perfil$.next('Coordinador');
     detectar();
-    expect(servicio.getOpciones).toHaveBeenCalledTimes(1);
+    expect(servicio.getMensual).toHaveBeenCalledTimes(1);
+    expect(servicio.getOpciones.calls.argsFor(0)).toEqual([]);              // una sola carga inicial aunque el perfil se repita
   });
 
   // ── Datos ─────────────────────────────────────────────────────────────────
@@ -128,11 +158,8 @@ describe('ReporteMensualComponent', () => {
     expect(cifras[2]).toContain('25');
     expect(cifras[3]).toContain('28');
 
-    const filas = qa('.tabla-detalle tbody tr');
-    expect(filas.length).toBe(2);
-    expect(filas[0].textContent).toContain('Voleibol');
-    expect(filas[0].textContent).toContain('Toda la comunidad');
-    expect(q('.tabla-detalle tfoot').textContent).toContain('1.100');
+    expect(q('app-detalle-por-deporte tfoot').textContent).toContain('Total general');
+    expect(qa('app-detalle-por-deporte .fila-curso').length).toBe(4);
 
     const calidad = q('.calidad');
     expect(calidad.getAttribute('role')).toBe('status');
@@ -187,10 +214,10 @@ describe('ReporteMensualComponent', () => {
   describe('filtros más claros', () => {
     const principales = (): string[] => qa('form.filtros > .filtros-campos:not(.mas-filtros) .campo > label').map(l => (l.textContent ?? '').trim());
 
-    it('la fila principal tiene Mes, Deporte, Categoría y Dirigido a, cada campo con su etiqueta asociada', () => {
+    it('la fila principal tiene Mes, Categoría, Deporte y Dirigido a (en ese orden), cada campo con su etiqueta asociada', () => {
       crear();
-      expect(principales()).toEqual(['Mes', 'Deporte', 'Categoría', 'Dirigido a']);
-      for (const id of ['f-mes', 'f-deporte', 'f-categoria', 'f-dirigido']) {
+      expect(principales()).toEqual(['Mes', 'Categoría', 'Deporte', 'Dirigido a']);
+      for (const id of ['f-mes', 'f-categoria', 'f-deporte', 'f-dirigido']) {
         expect(q('label[for="' + id + '"]')).withContext(id).not.toBeNull();
         expect(q('#' + id)).withContext(id).not.toBeNull();
       }
@@ -260,14 +287,14 @@ describe('ReporteMensualComponent', () => {
         expect(qa('.contador-filtros').length).toBe(0);
       });
 
-      it('al pulsarlo se abre y se cierra, con aria-expanded al día; adentro están Género, Facultad y Vínculo', () => {
+      it('al pulsarlo se abre y se cierra, con aria-expanded al día; adentro están Curso, Facultad, Programa, Género y Vínculo, en ese orden', () => {
         crear();
         boton().click();
         detectar();
         expect(boton().getAttribute('aria-expanded')).toBe('true');
         expect(panel().hidden).toBeFalse();
-        const etiquetas = qa('#mas-filtros .campo > label, #mas-filtros legend').map(l => (l.textContent ?? '').trim());
-        expect(etiquetas.slice(0, 3)).toEqual(['Género', 'Facultad', 'Vínculo']);
+        const etiquetas = qa('#mas-filtros .campo > label, #mas-filtros .etiqueta-campo, #mas-filtros legend').map(l => (l.textContent ?? '').trim());
+        expect(etiquetas.slice(0, 5)).toEqual(['Curso (opcional)', 'Facultad', 'Programa (opcional)', 'Género', 'Vínculo']);
         boton().click();
         detectar();
         expect(boton().getAttribute('aria-expanded')).toBe('false');
@@ -304,36 +331,10 @@ describe('ReporteMensualComponent', () => {
     });
 
     describe('ayudas de la tabla', () => {
-      it('una línea corta sobre la tabla explica Inscritos y Atenciones', () => {
+      it('una línea corta bajo el título explica Inscritos y Atenciones', () => {
         crear();
-        expect(q('.ayuda-tabla').textContent!.trim()).toBe(
+        expect(q('app-detalle-por-deporte .subtitulo').textContent!.trim()).toBe(
           'Inscritos: personas matriculadas este mes. Atenciones: cada vez que una persona asistió a una clase.');
-      });
-
-      it('"?" en los encabezados de Inscritos y Atenciones: botones con nombre accesible que muestran un tooltip al enfocarse y se cierran con Escape', () => {
-        crear();
-        const botones = qa('.tabla-detalle .ayuda-grupo') as HTMLButtonElement[];
-        expect(botones.length).toBe(2);
-        expect(botones.map(b => b.getAttribute('aria-label'))).toEqual(['¿Qué significa Inscritos?', '¿Qué significa Atenciones?']);
-        expect(q('[role="tooltip"]')).toBeNull();
-
-        botones[1].dispatchEvent(new Event('focus'));
-        detectar();
-        const tip = q('[role="tooltip"]');
-        expect(tip.textContent).toContain('Cada vez que una persona asistió a una clase');
-        expect(botones[1].getAttribute('aria-describedby')).toBe(tip.id);
-
-        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
-        detectar();
-        expect(q('[role="tooltip"]')).toBeNull();
-        expect(botones[1].getAttribute('aria-describedby')).toBeNull();
-
-        botones[0].dispatchEvent(new Event('focus'));
-        detectar();
-        expect(q('[role="tooltip"]').textContent).toContain('sin lista de espera');
-        botones[0].dispatchEvent(new Event('blur'));
-        detectar();
-        expect(q('[role="tooltip"]')).toBeNull();
       });
 
       it('el texto largo está en un bloque plegable "¿Cómo se calcula?", cerrado por defecto', () => {
@@ -344,11 +345,146 @@ describe('ReporteMensualComponent', () => {
         expect(bloque.textContent).toContain('Atención = una asistencia presente');
         expect(texto()).toContain('Atenciones');                         // se conserva el término institucional
       });
+    });
 
-      it('los totales de la tabla no cambian con las ayudas', () => {
+    describe('curso y programa', () => {
+      const abrirMasFiltros = (): void => { q<HTMLButtonElement>('#boton-mas-filtros').click(); detectar(); };
+      const abrirSelector = (): void => { q<HTMLButtonElement>('app-selector-curso .disparador').click(); detectar(); };
+      const elegirCurso = (indice: number): void => { abrirSelector(); qa('app-selector-curso [role="option"]')[indice].click(); detectar(); };
+
+      it('al cargar y al cambiar mes, deporte o categoría se vuelve a pedir la lista de cursos con esos parámetros', () => {
         crear();
-        expect(q('.tabla-detalle tfoot').textContent).toContain('1.100');
-        expect(qa('.tabla-detalle tbody tr').length).toBe(2);
+        servicio.getOpciones.calls.reset();
+
+        poner('f-deporte', 'Voleibol');
+        expect(servicio.getOpciones.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({ disciplina: 'Voleibol' }));
+        poner('f-categoria', 'Semillero');
+        expect(servicio.getOpciones.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({ disciplina: 'Voleibol', categoria: 'Semillero' }));
+        poner('f-mes', '2020-02');
+        expect(servicio.getOpciones.calls.mostRecent().args[0]).toEqual({ anio: 2020, mes: 2, disciplina: 'Voleibol', categoria: 'Semillero' });
+        expect(servicio.getOpciones).toHaveBeenCalledTimes(3);
+        poner('f-dirigido', 'MIXTO');                                    // otros filtros no vuelven a pedirla
+        expect(servicio.getOpciones).toHaveBeenCalledTimes(3);
+      });
+
+      it('el curso se envía como el par categoria + curso, nunca solo el nombre', () => {
+        crear();
+        abrirMasFiltros();
+        elegirCurso(3);                                                   // 0 = "Todos"; 3 = el de categoría Recreativo con el nombre repetido
+        aplicar();
+        const f = servicio.getMensual.calls.mostRecent().args[0];
+        expect(f.curso).toEqual({ categoria: 'Recreativo', curso: 'Atletismo semillero' });
+        expect(qa('.etiqueta-filtro').some(e => e.textContent!.includes('Curso: Atletismo semillero (Recreativo)'))).toBeTrue();
+      });
+
+      it('si el curso elegido ya no está en la lista nueva, vuelve a "Todos los cursos"', () => {
+        crear();
+        abrirMasFiltros();
+        elegirCurso(1);
+        expect(component.formulario.value.curso).toEqual({ categoria: 'Recreativo', curso: 'Ajedrez funcionarios' });
+        servicio.getOpciones.and.returnValue(of({ ...OPCIONES, cursos: [OPCIONES.cursos[1]] }));
+        poner('f-deporte', 'Voleibol');
+        expect(component.formulario.value.curso).toBeNull();
+        expect(q('app-selector-curso .valor').textContent).toContain('Todos los cursos');
+      });
+
+      it('si el curso elegido sigue en la lista nueva, se conserva', () => {
+        crear();
+        abrirMasFiltros();
+        elegirCurso(2);
+        poner('f-categoria', 'Semillero');
+        expect(component.formulario.value.curso).toEqual({ categoria: 'Semillero', curso: 'Atletismo semillero' });
+      });
+
+      it('con un deporte elegido el campo dice "Cursos de <deporte>"', () => {
+        crear();
+        expect(q('app-selector-curso .etiqueta-campo').textContent!.trim()).toBe('Curso (opcional)');
+        poner('f-deporte', 'Voleibol');
+        expect(q('app-selector-curso .etiqueta-campo').textContent!.trim()).toBe('Cursos de Voleibol');
+      });
+
+      it('Programa está desactivado y dice "Elija primero una facultad"; al elegir facultad se activa con sus programas', () => {
+        crear();
+        const programa = q<HTMLSelectElement>('#f-programa');
+        expect(programa.disabled).toBeTrue();
+        expect(q('#ayuda-programa').textContent).toContain('Elija primero una facultad');
+        expect(catalogo.getProgramas).not.toHaveBeenCalled();
+
+        poner('f-facultad', 'Salud');
+        expect(catalogo.getProgramas).toHaveBeenCalledOnceWith('Salud');
+        expect(programa.disabled).toBeFalse();
+        expect(Array.from(programa.options).map(o => o.value)).toEqual(['', 'Programa ficticio A', 'Programa ficticio B']);
+        expect(q('#ayuda-programa').textContent).not.toContain('Elija primero');
+      });
+
+      it('el programa elegido se envía como "programa" y se reinicia al cambiar o quitar la facultad', () => {
+        crear();
+        poner('f-facultad', 'Salud');
+        poner('f-programa', 'Programa ficticio B');
+        aplicar();
+        expect(servicio.getMensual.calls.mostRecent().args[0].programa).toBe('Programa ficticio B');
+        expect(qa('.etiqueta-filtro').some(e => e.textContent!.includes('Programa: Programa ficticio B'))).toBeTrue();
+
+        poner('f-facultad', 'Ingeniería');
+        expect(q<HTMLSelectElement>('#f-programa').value).toBe('');
+        poner('f-programa', 'Programa ficticio A');
+        poner('f-facultad', '');
+        expect(q<HTMLSelectElement>('#f-programa').value).toBe('');
+        expect(q<HTMLSelectElement>('#f-programa').disabled).toBeTrue();
+        aplicar();
+        expect(servicio.getMensual.calls.mostRecent().args[0].programa).toBe('');
+      });
+
+      it('si no se pueden cargar los programas lo dice y la pantalla sigue usable', () => {
+        catalogo.getProgramas.and.returnValue(throwError(() => new Error('falló')));
+        crear();
+        poner('f-facultad', 'Salud');
+        expect(q('#ayuda-programa').textContent).toContain('No se pudieron cargar los programas');
+        expect(q<HTMLSelectElement>('#f-programa').options.length).toBe(1);
+      });
+
+      it('"Limpiar filtros" también quita curso y programa', () => {
+        crear();
+        abrirMasFiltros();
+        elegirCurso(1);
+        poner('f-facultad', 'Salud');
+        poner('f-programa', 'Programa ficticio A');
+        aplicar();
+        q<HTMLButtonElement>('.aplicados .btn-limpiar').click();
+        detectar();
+        const f = servicio.getMensual.calls.mostRecent().args[0];
+        expect(f.curso).toBeNull();
+        expect(f.programa).toBe('');
+        expect(qa('.etiqueta-filtro').length).toBe(0);
+      });
+
+      it('el contador de "Más filtros" cuenta curso, facultad y programa', () => {
+        crear();
+        abrirMasFiltros();
+        elegirCurso(1);
+        poner('f-facultad', 'Salud');
+        poner('f-programa', 'Programa ficticio A');
+        expect(q('.contador-filtros').textContent).toContain('3');
+      });
+    });
+
+    describe('errores 422', () => {
+      it('un 422 al pedir el reporte avisa con un mensaje claro, ofrece limpiar y no deja la pantalla rota', () => {
+        crear();
+        servicio.getMensual.and.returnValue(throwError(() => ({ status: 422 })));
+        aplicar();
+        expect(component.estado).toBe('filtrosInvalidos');
+        const aviso = q('.banner-error');
+        expect(aviso.getAttribute('role')).toBe('alert');
+        expect(aviso.textContent).toContain('Los filtros elegidos no son válidos');
+        expect(aviso.textContent).toContain('categoría y curso van siempre juntos');
+        expect(q('form.filtros')).not.toBeNull();                       // el formulario sigue ahí
+
+        servicio.getMensual.and.returnValue(of(reporte()));
+        aviso.querySelector<HTMLButtonElement>('button')!.click();
+        detectar();
+        expect(component.estado).toBe('listo');
+        expect(qa('.banner-error').length).toBe(0);
       });
     });
   });
@@ -547,8 +683,8 @@ describe('ReporteMensualComponent', () => {
 
   it('la tabla de detalle tiene encabezados con alcance y el color no es lo único que distingue a hombres y mujeres', () => {
     crear();
-    expect(qa('.tabla-detalle thead th').every(th => th.hasAttribute('scope'))).toBeTrue();
-    expect(qa('.tabla-detalle tbody th[scope=row]').length).toBe(2);
+    expect(qa('app-detalle-por-deporte thead th').every(th => th.hasAttribute('scope'))).toBeTrue();
+    expect(qa('app-detalle-por-deporte tbody th[scope=row]').length).toBe(8);   // 4 deportes + 4 cursos
     expect(texto()).toContain('Hombres');
     expect(texto()).toContain('Mujeres');
   });

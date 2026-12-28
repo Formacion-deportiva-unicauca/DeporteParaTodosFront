@@ -27,7 +27,7 @@ describe('ReporteMensualService', () => {
 
   it('manda cada filtro con su nombre; el vínculo se repite y el agrupar solo cuando está marcado', () => {
     servicio.getMensual({ mes: '2026-03', disciplina: 'Voleibol', modalidad: 'Semillero', publico: 'MIXTO', vinculos: ['Docente', 'Contratista'],
-      agruparFuncionarios: true, genero: 'F', facultad: 'Ingeniería Civil' }).subscribe();
+      agruparFuncionarios: true, genero: 'F', facultad: 'Ingeniería Civil', curso: null, programa: '' }).subscribe();
     const req = http.expectOne(r => r.url === `${environment.apiUrl}/reportes/mensual`);
     const p = req.request.params;
     expect(p.get('anio')).toBe('2026');
@@ -39,6 +39,41 @@ describe('ReporteMensualService', () => {
     expect(p.get('genero')).toBe('F');
     expect(p.get('facultad')).toBe('Ingeniería Civil');
     expect(p.get('agruparFuncionarios')).toBe('true');
+    req.flush({});
+  });
+
+  it('curso: manda categoria y curso siempre juntos; sin curso no manda ninguno', () => {
+    servicio.getMensual({ mes: '2026-03', disciplina: '', modalidad: '', publico: '', vinculos: [], agruparFuncionarios: false, genero: '', facultad: '',
+      curso: { categoria: 'Recreativo', curso: 'Natación' }, programa: '' }).subscribe();
+    const con = http.expectOne(r => r.url === `${environment.apiUrl}/reportes/mensual`);
+    expect(con.request.params.get('categoria')).toBe('Recreativo');
+    expect(con.request.params.get('curso')).toBe('Natación');
+    expect(con.request.params.has('modalidad')).toBeFalse();
+    con.flush({});
+
+    servicio.getMensual({ mes: '2026-03', disciplina: '', modalidad: 'Recreativo', publico: '', vinculos: [], agruparFuncionarios: false, genero: '', facultad: '',
+      curso: null, programa: '' }).subscribe();
+    const sin = http.expectOne(r => r.url === `${environment.apiUrl}/reportes/mensual`);
+    expect(sin.request.params.has('categoria')).toBeFalse();
+    expect(sin.request.params.has('curso')).toBeFalse();
+    sin.flush({});
+  });
+
+  it('programa: se manda con su nombre solo cuando hay uno', () => {
+    servicio.getMensual({ mes: '2026-03', disciplina: '', modalidad: '', publico: '', vinculos: [], agruparFuncionarios: false, genero: '',
+      facultad: 'Salud', curso: null, programa: 'Programa ficticio' }).subscribe();
+    const req = http.expectOne(r => r.url === `${environment.apiUrl}/reportes/mensual`);
+    expect(req.request.params.get('programa')).toBe('Programa ficticio');
+    req.flush({});
+  });
+
+  it('las opciones aceptan anio, mes, disciplina y categoria para acotar los cursos, y omiten los vacíos', () => {
+    servicio.getOpciones({ anio: 2026, mes: 11, disciplina: 'Natación', categoria: '' }).subscribe();
+    const req = http.expectOne(r => r.url === `${environment.apiUrl}/reportes/mensual/opciones`);
+    expect(req.request.params.get('anio')).toBe('2026');
+    expect(req.request.params.get('mes')).toBe('11');
+    expect(req.request.params.get('disciplina')).toBe('Natación');
+    expect(req.request.params.has('categoria')).toBeFalse();
     req.flush({});
   });
 

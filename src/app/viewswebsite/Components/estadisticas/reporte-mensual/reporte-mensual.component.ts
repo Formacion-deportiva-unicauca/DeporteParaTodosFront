@@ -1,27 +1,31 @@
-import { Component, HostListener, OnDestroy, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
 import { Color, NgxChartsModule, ScaleType } from '@swimlane/ngx-charts';
-import { Subscription } from 'rxjs';
+import { EMPTY, Subscription, catchError, distinctUntilChanged, filter, map, of, switchMap } from 'rxjs';
 import { SidenavComponent } from 'src/app/viewswebsite/pages/sidenav/sidenav.component';
 import { EsqueletoComponent } from 'src/app/shared/esqueleto/esqueleto.component';
 import { PerfilService } from 'src/app/services/perfil.service';
 import { ReporteMensualService } from 'src/app/services/reporte-mensual.service';
+import { CatalogoService } from 'src/app/services/catalogo.service';
 import { NotificacionService } from 'src/app/shared/notificacion/notificacion.service';
-import { FiltrosReporte, OpcionesReporteDTO, ReporteMensualDTO } from 'src/app/Models/DTOs/reporte-mensual-dto';
+import { ConsultaOpciones, CursoOpcionDTO, CursoSeleccionado, FiltrosReporte, OpcionesReporteDTO, ReporteMensualDTO } from 'src/app/Models/DTOs/reporte-mensual-dto';
 import {
   AVISO_FACULTAD, DEFINICIONES, EstadoVistaReporte, Medida, VINCULOS, datosBarrasPorCurso, datosBarrasPorVinculo, datosDonaGenero,
   estadoDelReporte, etiquetaDirigidoA, fechaDeGeneracion, filtrosAvanzadosActivos, filtrosEnTexto, filtrosVacios, formatoNumero, formatoPorcentaje,
-  hayFiltros, mesInicial, mesesDisponibles, nombrePublico, resumenGrafica,
+  hayFiltros, mesInicial, mesesDisponibles, resumenGrafica,
 } from 'src/app/shared/reporte-mensual.util';
+import { cursoEnLista } from 'src/app/shared/reporte-detalle.util';
 import { contenidoExportable } from 'src/app/shared/reporte-mensual-exportar.util';
 import { construirPdf } from 'src/app/shared/reporte-mensual-pdf';
 import { cargarImagenPng } from 'src/app/shared/reporte-mensual-logo';
 import { CONFIG_INSTITUCIONAL } from 'src/app/shared/reporte-institucional.config';
 import { COLOR_GENERO, colorDeVinculo } from 'src/app/shared/reporte-mensual-colores';
 import { AuthService } from 'src/app/services/auth.service';
+import { DetallePorDeporteComponent } from './detalle-por-deporte/detalle-por-deporte.component';
+import { SelectorCursoComponent } from './selector-curso/selector-curso.component';
 
 /**
  * Reporte mensual (solo Coordinador). El backend decide: si responde 403 se muestra "sin permiso". Los filtros se aplican con el
@@ -30,7 +34,8 @@ import { AuthService } from 'src/app/services/auth.service';
 @Component({
   selector: 'app-reporte-mensual',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, RouterLink, MatIconModule, NgxChartsModule, SidenavComponent, EsqueletoComponent],
+  imports: [CommonModule, ReactiveFormsModule, RouterLink, MatIconModule, NgxChartsModule, SidenavComponent, EsqueletoComponent,
+    DetallePorDeporteComponent, SelectorCursoComponent],
   templateUrl: './reporte-mensual.component.html',
   styleUrls: ['./reporte-mensual.component.css'],
 })
@@ -56,13 +61,12 @@ export class ReporteMensualComponent implements OnInit, OnDestroy {
   exportando = false;
   /** "Más filtros" (género, facultad y vínculo) empieza cerrado. */
   masFiltrosAbierto = false;
-  /** Ayuda "?" de los encabezados de la tabla: cuál está abierta y dónde se dibuja (relativo a la sección de la tabla). */
-  ayudaAbierta: 'inscritos' | 'atenciones' | null = null;
-  posicionAyuda = { top: 0, left: 0 };
-  readonly textosAyuda = {
-    inscritos: 'Personas matriculadas en algún momento del mes, sin lista de espera. Quien está en dos cursos cuenta dos veces.',
-    atenciones: 'Cada vez que una persona asistió a una clase: una atención por persona y clase.',
-  };
+  /** Cursos con actividad en el mes, deporte y categoría elegidos en el formulario (alimentan el filtro "Curso"). */
+  cursosOpciones: CursoOpcionDTO[] = [];
+  /** Programas de la facultad elegida (el filtro "Programa" depende de ella). */
+  programas: string[] = [];
+  cargandoProgramas = false;
+  errorProgramas = false;
 
   datosCurso: { name: string; series: { name: string; value: number }[] }[] = [];
   datosGenero: { name: string; value: number }[] = [];
@@ -71,23 +75,26 @@ export class ReporteMensualComponent implements OnInit, OnDestroy {
 
   readonly formulario: FormGroup;
   private suscripcion?: Subscription;
+  private dependencias = new Subscription();
   private iniciado = false;
 
   constructor(
     fb: FormBuilder,
     private servicio: ReporteMensualService,
     private perfilService: PerfilService,
+    private catalogo: CatalogoService,
     private notificaciones: NotificacionService,
     private router: Router,
     private auth: AuthService,
   ) {
     this.formulario = fb.group({
-      mes: [''], disciplina: [''], modalidad: [''], publico: [''], vinculos: [[] as string[]],
-      agruparFuncionarios: [false], genero: [''], facultad: [''],
+      mes: [''], disciplina: [''], modalidad: [''], publico: [''], curso: [null as CursoSeleccionado | null], vinculos: [[] as string[]],
+      agruparFuncionarios: [false], genero: [''], facultad: [''], programa: [{ value: '', disabled: true }],
     });
   }
 
   ngOnInit(): void {
+    this.vigilarDependencias();
     // Se espera a conocer el perfil: solo el Coordinador pide el reporte (a los demás roles el backend les respondería 403).
     this.suscripcion = this.perfilService.perfil$.subscribe(perfil => {
       this.perfil = perfil;
@@ -102,6 +109,7 @@ export class ReporteMensualComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.suscripcion?.unsubscribe();
+    this.dependencias.unsubscribe();
   }
 
   get esCoordinador(): boolean {
@@ -120,6 +128,10 @@ export class ReporteMensualComponent implements OnInit, OnDestroy {
     return !!this.formulario.value.facultad;
   }
 
+  get deporteSeleccionado(): string {
+    return this.formulario.value.disciplina ?? '';
+  }
+
   /** Filtros de "Más filtros" con valor en el formulario: se muestran como contador en el botón. */
   get masFiltrosActivos(): number {
     return filtrosAvanzadosActivos(this.filtrosDelFormulario());
@@ -134,25 +146,12 @@ export class ReporteMensualComponent implements OnInit, OnDestroy {
     this.masFiltrosAbierto = !this.masFiltrosAbierto;
   }
 
-  abrirAyuda(clave: 'inscritos' | 'atenciones', boton: HTMLElement, seccion: HTMLElement): void {
-    const b = boton.getBoundingClientRect();
-    const s = seccion.getBoundingClientRect();
-    const ancho = Math.min(280, s.width);
-    this.posicionAyuda = { top: b.bottom - s.top + 6, left: Math.max(0, Math.min(b.left - s.left, s.width - ancho)) };
-    this.ayudaAbierta = clave;
-  }
-
-  /** Escape cierra la ayuda desde cualquier parte (la ayuda no debe tapar la tabla sin poder descartarse). */
-  @HostListener('document:keydown.escape')
-  cerrarAyuda(): void {
-    this.ayudaAbierta = null;
-  }
-
   cargarOpciones(): void {
     this.estado = 'cargando';
     this.servicio.getOpciones().subscribe({
       next: opciones => {
         this.opciones = opciones;
+        this.cursosOpciones = opciones.cursos ?? [];
         this.meses = mesesDisponibles(opciones.primerMes);
         this.formulario.patchValue({ mes: mesInicial(opciones.primerMes) });
         this.aplicar();
@@ -217,7 +216,6 @@ export class ReporteMensualComponent implements OnInit, OnDestroy {
   // ── Presentación ──
 
   readonly numero = formatoNumero;
-  readonly nombrePublico = nombrePublico;
   readonly dirigidoA = etiquetaDirigidoA;
   readonly resumen = resumenGrafica;
 
@@ -258,11 +256,61 @@ export class ReporteMensualComponent implements OnInit, OnDestroy {
   // ── Internos ──
 
   private filtrosDelFormulario(): FiltrosReporte {
-    const v = this.formulario.value;
+    const v = this.formulario.getRawValue();
     return {
       mes: v.mes ?? '', disciplina: v.disciplina ?? '', modalidad: v.modalidad ?? '', publico: v.publico ?? '',
       vinculos: [...(v.vinculos ?? [])], agruparFuncionarios: !!v.agruparFuncionarios, genero: v.genero ?? '', facultad: v.facultad ?? '',
+      curso: v.curso ?? null, programa: v.programa ?? '',
     };
+  }
+
+  /**
+   * Dependencias entre filtros: la lista de cursos se vuelve a pedir cuando cambian el mes, el deporte o la categoría (y el curso
+   * elegido que ya no esté vuelve a "Todos los cursos"); los programas dependen de la facultad y se reinician al cambiarla.
+   */
+  private vigilarDependencias(): void {
+    this.dependencias.add(this.formulario.valueChanges.pipe(
+      map(v => ({ mes: (v.mes ?? '') as string, disciplina: (v.disciplina ?? '') as string, categoria: (v.modalidad ?? '') as string })),
+      filter(c => !!c.mes),
+      distinctUntilChanged((a, b) => a.mes === b.mes && a.disciplina === b.disciplina && a.categoria === b.categoria),
+      switchMap(c => this.servicio.getOpciones(this.consultaDeOpciones(c.mes, c.disciplina, c.categoria)).pipe(catchError(() => EMPTY))),
+    ).subscribe(opciones => {
+      this.cursosOpciones = opciones.cursos ?? [];
+      if (!cursoEnLista(this.formulario.value.curso ?? null, this.cursosOpciones)) {
+        this.formulario.patchValue({ curso: null }, { emitEvent: false });
+      }
+    }));
+
+    const facultad = this.formulario.controls['facultad'];
+    this.dependencias.add(facultad.valueChanges.pipe(
+      map(f => (f ?? '') as string),
+      distinctUntilChanged(),
+      switchMap(f => {
+        const programa = this.formulario.controls['programa'];
+        programa.setValue('', { emitEvent: false });
+        this.programas = [];
+        this.errorProgramas = false;
+        if (!f) {
+          programa.disable({ emitEvent: false });
+          this.cargandoProgramas = false;
+          return of<string[]>([]);
+        }
+        programa.enable({ emitEvent: false });
+        this.cargandoProgramas = true;
+        return this.catalogo.getProgramas(f).pipe(catchError(() => {
+          this.errorProgramas = true;
+          return of<string[]>([]);
+        }));
+      }),
+    ).subscribe(programas => {
+      this.programas = programas;
+      this.cargandoProgramas = false;
+    }));
+  }
+
+  private consultaDeOpciones(mes: string, disciplina: string, categoria: string): ConsultaOpciones {
+    const [anio, m] = mes.split('-').map(Number);
+    return { anio, mes: m, disciplina: disciplina || undefined, categoria: categoria || undefined };
   }
 
   /** Los datos de las gráficas se calculan una vez por reporte o medida: ngx-charts vuelve a dibujar si recibe un arreglo nuevo. */
@@ -285,6 +333,7 @@ export class ReporteMensualComponent implements OnInit, OnDestroy {
   }
 
   private fallo(err: { status?: number }): void {
-    this.estado = err?.status === 403 ? 'sinPermiso' : 'error';
+    // 422: filtros que el backend no acepta (categoría y curso van en pareja; un mes futuro): se explica y la pantalla sigue usable.
+    this.estado = err?.status === 403 ? 'sinPermiso' : err?.status === 422 ? 'filtrosInvalidos' : 'error';
   }
 }

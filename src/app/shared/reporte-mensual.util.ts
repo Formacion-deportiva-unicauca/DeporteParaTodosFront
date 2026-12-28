@@ -7,7 +7,7 @@ const NUMERO = new Intl.NumberFormat('es-CO');
 const PORCENTAJE = new Intl.NumberFormat('es-CO', { style: 'percent', minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
 export type Medida = 'atenciones' | 'inscritos';
-export type EstadoVistaReporte = 'cargando' | 'sinPermiso' | 'error' | 'sinDatosDelMes' | 'vacioPorFiltros' | 'listo';
+export type EstadoVistaReporte = 'cargando' | 'sinPermiso' | 'error' | 'filtrosInvalidos' | 'sinDatosDelMes' | 'vacioPorFiltros' | 'listo';
 
 export const VINCULOS = ['Estudiante', 'Docente', 'Administrativo', 'Contratista'];
 export const AVISO_FACULTAD = 'Administrativos y contratistas no tienen facultad registrada y no se incluyen';
@@ -35,6 +35,14 @@ export function etiquetaMes(mes: string): string {
   return texto.replace(/^(.)/, c => c.toUpperCase());
 }
 
+const MESES_CORTOS = ['Ene.', 'Feb.', 'Mar.', 'Abr.', 'May.', 'Jun.', 'Jul.', 'Ago.', 'Sep.', 'Oct.', 'Nov.', 'Dic.'];
+
+/** "2026-11" → "Nov. 2026": cabe entero en el selector de mes, con el año completo. */
+export function etiquetaMesCorta(mes: string): string {
+  const [anio, m] = mes.split('-').map(Number);
+  return `${MESES_CORTOS[m - 1]} ${anio}`;
+}
+
 /** El mes de hoy en Bogotá, "yyyy-MM". */
 export function mesActual(ahora: Date = new Date()): string {
   const partes = new Intl.DateTimeFormat('en-CA', { timeZone: ZONA, year: 'numeric', month: '2-digit' }).formatToParts(ahora);
@@ -57,7 +65,7 @@ export function mesesDisponibles(primerMes: string | null, hoy: string = mesActu
   const desde = primerMes && primerMes <= hoy ? primerMes : hoy;
   const meses: string[] = [];
   for (let m = desde; m <= hoy; m = siguiente(m)) meses.push(m);
-  return meses.reverse().map(valor => ({ valor, etiqueta: etiquetaMes(valor) }));
+  return meses.reverse().map(valor => ({ valor, etiqueta: etiquetaMesCorta(valor) }));
 }
 
 /** Mes con el que abre el reporte: el anterior al actual si ya hay datos desde entonces; si no, el primero con datos (o el actual). */
@@ -68,12 +76,13 @@ export function mesInicial(primerMes: string | null, hoy: string = mesActual()):
 }
 
 export function filtrosVacios(mes: string): FiltrosReporte {
-  return { mes, disciplina: '', modalidad: '', publico: '', vinculos: [], agruparFuncionarios: false, genero: '', facultad: '' };
+  return { mes, disciplina: '', modalidad: '', publico: '', vinculos: [], agruparFuncionarios: false, genero: '', facultad: '', curso: null, programa: '' };
 }
 
 /** Hay algún filtro distinto del mes. */
 export function hayFiltros(f: FiltrosReporte): boolean {
-  return !!(f.disciplina || f.modalidad || f.publico || f.vinculos.length || f.agruparFuncionarios || f.genero || f.facultad);
+  return !!(f.disciplina || f.modalidad || f.publico || f.vinculos.length || f.agruparFuncionarios || f.genero || f.facultad
+    || f.curso || f.programa);
 }
 
 export function nombrePublico(publico: string | null | undefined): string {
@@ -96,9 +105,10 @@ export function etiquetaDirigidoA(publico: string | null | undefined): string {
   }
 }
 
-/** Cuántos de los filtros de "Más filtros" (género, facultad, vínculo, agrupar) tienen un valor distinto del predeterminado. */
+/** Cuántos de los filtros de "Más filtros" (curso, facultad, programa, género, vínculo, agrupar) tienen un valor distinto del predeterminado. */
 export function filtrosAvanzadosActivos(f: FiltrosReporte): number {
-  return (f.genero ? 1 : 0) + (f.facultad ? 1 : 0) + (f.vinculos.length ? 1 : 0) + (f.agruparFuncionarios ? 1 : 0);
+  return (f.curso ? 1 : 0) + (f.facultad ? 1 : 0) + (f.programa ? 1 : 0) + (f.genero ? 1 : 0) + (f.vinculos.length ? 1 : 0)
+    + (f.agruparFuncionarios ? 1 : 0);
 }
 
 export function nombreGenero(genero: string): string {
@@ -111,10 +121,12 @@ export function filtrosEnTexto(f: FiltrosReporte): { nombre: string; valor: stri
   if (f.disciplina) lista.push({ nombre: 'Deporte', valor: f.disciplina });
   if (f.modalidad) lista.push({ nombre: 'Categoría', valor: f.modalidad });
   if (f.publico) lista.push({ nombre: 'Dirigido a', valor: etiquetaDirigidoA(f.publico) });
+  if (f.curso) lista.push({ nombre: 'Curso', valor: `${f.curso.curso} (${f.curso.categoria})` });
   if (f.vinculos.length) lista.push({ nombre: 'Vínculo', valor: f.vinculos.join(', ') });
   if (f.agruparFuncionarios) lista.push({ nombre: 'Agrupado', valor: 'Funcionarios (docentes, administrativos y contratistas)' });
   if (f.genero) lista.push({ nombre: 'Género', valor: nombreGenero(f.genero) });
   if (f.facultad) lista.push({ nombre: 'Facultad', valor: f.facultad });
+  if (f.programa) lista.push({ nombre: 'Programa', valor: f.programa });
   return lista;
 }
 

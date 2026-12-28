@@ -1,0 +1,158 @@
+<section #seccion class="detalle" aria-labelledby="titulo-detalle">
+  <div class="cabecera">
+    <div>
+      <h2 id="titulo-detalle" class="titulo">Detalle por curso</h2>
+      <p class="subtitulo">Inscritos: personas matriculadas este mes. Atenciones: cada vez que una persona asistió a una clase.</p>
+    </div>
+    <button type="button" class="enlace" *ngIf="detalle.length" (click)="alternarTodo()">{{ todoExpandido ? 'Contraer todo' : 'Expandir todo' }}</button>
+  </div>
+
+  <p class="vacio" *ngIf="!detalle.length">{{ textoVacio }}</p>
+
+  <ng-container *ngIf="detalle.length">
+    <!-- Computador: tabla -->
+    <div class="vista-tabla" tabindex="0" role="region" aria-label="Tabla de detalle por curso" (scroll)="ayudaAbierta = null">
+      <table class="tabla">
+        <caption class="solo-lectores">Detalle por curso: inscritos y atenciones por deporte y curso</caption>
+        <thead>
+          <tr>
+            <th scope="col" rowspan="2" class="col-curso">Curso</th>
+            <th scope="colgroup" colspan="3" class="grupo">Inscritos
+              <button type="button" class="ayuda-grupo" #ayudaInscritos data-ayuda="inscritos" aria-label="¿Qué significa Inscritos?"
+                      [attr.aria-expanded]="ayudaAbierta === 'inscritos'" [attr.aria-controls]="ayudaAbierta === 'inscritos' ? 'tooltip-ayuda' : null"
+                      (click)="alternarAyuda('inscritos', ayudaInscritos, seccion)">?</button>
+            </th>
+            <th scope="colgroup" colspan="3" class="grupo inicio-atenciones col-atenciones">Atenciones
+              <button type="button" class="ayuda-grupo" #ayudaAtenciones data-ayuda="atenciones" aria-label="¿Qué significa Atenciones?"
+                      [attr.aria-expanded]="ayudaAbierta === 'atenciones'" [attr.aria-controls]="ayudaAbierta === 'atenciones' ? 'tooltip-ayuda' : null"
+                      (click)="alternarAyuda('atenciones', ayudaAtenciones, seccion)">?</button>
+            </th>
+          </tr>
+          <tr class="fila-subtitulos">
+            <th scope="col" class="num total">Total</th><th scope="col" class="num">Hombres</th><th scope="col" class="num">Mujeres</th>
+            <th scope="col" class="num total inicio-atenciones col-atenciones">Total</th><th scope="col" class="num col-atenciones">Hombres</th><th scope="col" class="num col-atenciones">Mujeres</th>
+          </tr>
+        </thead>
+        <tbody *ngFor="let d of detalle; let i = index" [id]="idDeporte(i)">
+          <tr class="fila-deporte">
+            <th scope="row" class="celda-deporte">
+              <button type="button" class="boton-deporte" [attr.aria-expanded]="!estaColapsado(d.deporte)" [attr.aria-controls]="idDeporte(i)"
+                      (click)="alternarDeporte(d.deporte)">
+                <mat-icon aria-hidden="true">{{ estaColapsado(d.deporte) ? 'chevron_right' : 'expand_more' }}</mat-icon>
+                <span class="nombre-deporte">{{ d.deporte }}</span>
+                <span class="n-cursos">{{ textoCursos(d.cursos.length) }}</span>
+              </button>
+            </th>
+            <td class="num total">{{ numero(d.subtotal.inscritos.total) }}</td>
+            <td class="num sexo">{{ numero(d.subtotal.inscritos.hombres) }}</td>
+            <td class="num sexo">{{ numero(d.subtotal.inscritos.mujeres) }}</td>
+            <td class="num total inicio-atenciones col-atenciones">{{ numero(d.subtotal.atenciones.total) }}</td>
+            <td class="num sexo col-atenciones">{{ numero(d.subtotal.atenciones.hombres) }}</td>
+            <td class="num sexo col-atenciones">{{ numero(d.subtotal.atenciones.mujeres) }}</td>
+          </tr>
+          <ng-container *ngIf="!estaColapsado(d.deporte)">
+            <tr class="fila-curso" *ngFor="let c of d.cursos">
+              <th scope="row" class="celda-curso">
+                <span class="nombre-curso">{{ c.curso }}</span>
+                <span class="etiquetas">
+                  <span class="etiqueta">{{ c.categoria }}</span>
+                  <span class="etiqueta">{{ nombrePublico(c.publico) }}</span>
+                </span>
+              </th>
+              <td class="num total">{{ numero(c.inscritos.total) }}</td>
+              <td class="num sexo">{{ numero(c.inscritos.hombres) }}</td>
+              <td class="num sexo">{{ numero(c.inscritos.mujeres) }}</td>
+              <td class="num total inicio-atenciones col-atenciones">{{ numero(c.atenciones.total) }}</td>
+              <td class="num sexo col-atenciones">{{ numero(c.atenciones.hombres) }}</td>
+              <td class="num sexo col-atenciones">{{ numero(c.atenciones.mujeres) }}</td>
+            </tr>
+          </ng-container>
+        </tbody>
+        <tfoot *ngIf="total as t">
+          <tr class="fila-total">
+            <th scope="row">Total general</th>
+            <td class="num total">{{ numero(t.inscritos.total) }}</td>
+            <td class="num sexo">{{ numero(t.inscritos.hombres) }}</td>
+            <td class="num sexo">{{ numero(t.inscritos.mujeres) }}</td>
+            <td class="num total inicio-atenciones col-atenciones">{{ numero(t.atenciones.total) }}</td>
+            <td class="num sexo col-atenciones">{{ numero(t.atenciones.hombres) }}</td>
+            <td class="num sexo col-atenciones">{{ numero(t.atenciones.mujeres) }}</td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+
+    <!-- Celular (menos de 768 px): una tarjeta por curso con dos bloques lado a lado -->
+    <div class="vista-tarjetas">
+      <section class="deporte-movil" *ngFor="let d of detalle; let i = index" [attr.aria-label]="d.deporte">
+        <button type="button" class="boton-deporte" [attr.aria-expanded]="!estaColapsado(d.deporte)" [attr.aria-controls]="idDeporte(i, '-m')"
+                (click)="alternarDeporte(d.deporte)">
+          <mat-icon aria-hidden="true">{{ estaColapsado(d.deporte) ? 'chevron_right' : 'expand_more' }}</mat-icon>
+          <span class="nombre-deporte">{{ d.deporte }}</span>
+          <span class="n-cursos">{{ textoCursos(d.cursos.length) }}</span>
+        </button>
+        <div class="bloques subtotal">
+          <div class="bloque">
+            <span class="titulo-bloque">Inscritos</span>
+            <span class="cifra-total">{{ numero(d.subtotal.inscritos.total) }}</span>
+            <span class="cifra-sexo">Hombres {{ numero(d.subtotal.inscritos.hombres) }}</span>
+            <span class="cifra-sexo">Mujeres {{ numero(d.subtotal.inscritos.mujeres) }}</span>
+          </div>
+          <div class="bloque col-atenciones">
+            <span class="titulo-bloque">Atenciones</span>
+            <span class="cifra-total">{{ numero(d.subtotal.atenciones.total) }}</span>
+            <span class="cifra-sexo">Hombres {{ numero(d.subtotal.atenciones.hombres) }}</span>
+            <span class="cifra-sexo">Mujeres {{ numero(d.subtotal.atenciones.mujeres) }}</span>
+          </div>
+        </div>
+        <ul class="lista-cursos" [id]="idDeporte(i, '-m')">
+          <ng-container *ngIf="!estaColapsado(d.deporte)">
+            <li class="tarjeta-curso" *ngFor="let c of d.cursos">
+              <span class="nombre-curso">{{ c.curso }}</span>
+              <span class="etiquetas">
+                <span class="etiqueta">{{ c.categoria }}</span>
+                <span class="etiqueta">{{ nombrePublico(c.publico) }}</span>
+              </span>
+              <div class="bloques">
+                <div class="bloque">
+                  <span class="titulo-bloque">Inscritos</span>
+                  <span class="cifra-total">{{ numero(c.inscritos.total) }}</span>
+                  <span class="cifra-sexo">Hombres {{ numero(c.inscritos.hombres) }}</span>
+                  <span class="cifra-sexo">Mujeres {{ numero(c.inscritos.mujeres) }}</span>
+                </div>
+                <div class="bloque col-atenciones">
+                  <span class="titulo-bloque">Atenciones</span>
+                  <span class="cifra-total">{{ numero(c.atenciones.total) }}</span>
+                  <span class="cifra-sexo">Hombres {{ numero(c.atenciones.hombres) }}</span>
+                  <span class="cifra-sexo">Mujeres {{ numero(c.atenciones.mujeres) }}</span>
+                </div>
+              </div>
+            </li>
+          </ng-container>
+        </ul>
+      </section>
+      <section class="total-movil" *ngIf="total as t" aria-label="Total general">
+        <span class="nombre-deporte">Total general</span>
+        <div class="bloques">
+          <div class="bloque">
+            <span class="titulo-bloque">Inscritos</span>
+            <span class="cifra-total">{{ numero(t.inscritos.total) }}</span>
+            <span class="cifra-sexo">Hombres {{ numero(t.inscritos.hombres) }}</span>
+            <span class="cifra-sexo">Mujeres {{ numero(t.inscritos.mujeres) }}</span>
+          </div>
+          <div class="bloque col-atenciones">
+            <span class="titulo-bloque">Atenciones</span>
+            <span class="cifra-total">{{ numero(t.atenciones.total) }}</span>
+            <span class="cifra-sexo">Hombres {{ numero(t.atenciones.hombres) }}</span>
+            <span class="cifra-sexo">Mujeres {{ numero(t.atenciones.mujeres) }}</span>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <div *ngIf="ayudaAbierta" id="tooltip-ayuda" class="tooltip-ayuda" [style.top.px]="posicionAyuda.top" [style.left.px]="posicionAyuda.left">{{ textosAyuda[ayudaAbierta] }}</div>
+
+    <p class="nota" *ngIf="notas.personasDistintas">{{ notas.personasDistintas }}</p>
+    <p class="nota" *ngIf="notas.sinDato">{{ notas.sinDato }}</p>
+  </ng-container>
+</section>
