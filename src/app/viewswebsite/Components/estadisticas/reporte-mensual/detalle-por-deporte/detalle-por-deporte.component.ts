@@ -1,9 +1,9 @@
 import { Component, ElementRef, EventEmitter, HostListener, Input, OnChanges, Output } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { MatIconModule } from '@angular/material/icon';
-import { CursoSeleccionado, DetalleDeporteDTO, TotalGeneralDTO } from 'src/app/Models/DTOs/reporte-mensual-dto';
+import { CursoSeleccionado, DetalleDeporteDTO, InscritosVinculoDTO, TotalGeneralDTO } from 'src/app/Models/DTOs/reporte-mensual-dto';
 import { NotasDetalle, TEXTO_VACIO_DETALLE, notasDelDetalle, textoCursos } from 'src/app/shared/reporte-detalle.util';
-import { formatoNumero, nombrePublico } from 'src/app/shared/reporte-mensual.util';
+import { etiquetaVinculoPlural, formatoNumero, nombrePublico } from 'src/app/shared/reporte-mensual.util';
 
 let siguienteId = 0;
 
@@ -23,12 +23,18 @@ export class DetallePorDeporteComponent implements OnChanges {
   @Input() total: TotalGeneralDTO | null = null;
   /** "Ver estudiantes" de un curso (siempre el par categoría + curso); quien lo escucha abre el panel. */
   @Output() verEstudiantes = new EventEmitter<CursoSeleccionado>();
+  /** "Inscritos por": Género (por defecto) o Vínculo. Lo guarda quien usa el componente, porque la tabla se destruye al recargar. */
+  @Input() vista: 'genero' | 'vinculo' = 'genero';
+  @Output() vistaChange = new EventEmitter<'genero' | 'vinculo'>();
+  @Input() agruparFuncionarios = false;
+  @Output() agruparChange = new EventEmitter<boolean>();
 
   readonly prefijo = `detalle-${++siguienteId}`;
   readonly textoVacio = TEXTO_VACIO_DETALLE;
   readonly numero = formatoNumero;
   readonly nombrePublico = nombrePublico;
   readonly textoCursos = textoCursos;
+  readonly etiquetaPlural = etiquetaVinculoPlural;
   readonly textosAyuda = {
     inscritos: 'Personas matriculadas en algún momento del mes, sin lista de espera. Quien está en dos cursos cuenta dos veces.',
     atenciones: 'Cada vez que una persona asistió a una clase: una atención por persona y clase.',
@@ -37,6 +43,10 @@ export class DetallePorDeporteComponent implements OnChanges {
   /** Deportes contraídos; por defecto todo está expandido. */
   colapsados = new Set<string>();
   notas: NotasDetalle = { personasDistintas: null, sinDato: null };
+  /** Columnas de la vista Vínculo, en el orden recibido (la unión de lo que traen el total, los subtotales y los cursos). */
+  columnasVinculo: string[] = [];
+  /** La vista Vínculo solo existe si TODAS las filas traen inscritosPorVinculo (un backend anterior no lo envía). */
+  vinculoDisponible = false;
   ayudaAbierta: 'inscritos' | 'atenciones' | null = null;
   posicionAyuda = { top: 0, left: 0 };
 
@@ -45,7 +55,35 @@ export class DetallePorDeporteComponent implements OnChanges {
   ngOnChanges(): void {
     this.colapsados = new Set<string>();
     this.notas = notasDelDetalle(this.detalle, this.total);
+    const listas = [this.total?.inscritosPorVinculo, ...this.detalle.flatMap(d => [d.subtotal.inscritosPorVinculo, ...d.cursos.map(c => c.inscritosPorVinculo)])];
+    this.vinculoDisponible = !!this.total && listas.every(l => Array.isArray(l));
+    this.columnasVinculo = this.vinculoDisponible ? [...new Set(listas.flatMap(l => (l ?? []).map(v => v.vinculo)))] : [];
     this.ayudaAbierta = null;
+  }
+
+  /** Lo que se dibuja: si piden Vínculo y no hay datos, se queda en Género en vez de romper la tabla. */
+  get porVinculo(): boolean {
+    return this.vista === 'vinculo' && this.vinculoDisponible;
+  }
+
+  /** Columnas del bloque Inscritos: Total + (Hombres, Mujeres) o Total + una por vínculo. */
+  get columnasInscritos(): number {
+    return this.porVinculo ? 1 + this.columnasVinculo.length : 3;
+  }
+
+  elegirVista(vista: 'genero' | 'vinculo'): void {
+    if (vista === 'vinculo' && !this.vinculoDisponible) return;
+    this.vista = vista;
+    this.vistaChange.emit(vista);
+  }
+
+  alCambiarAgrupacion(evento: Event): void {
+    this.agruparChange.emit((evento.target as HTMLInputElement).checked);
+  }
+
+  /** Inscritos de un vínculo en una fila (0 si esa fila no lo trae). */
+  cantidad(lista: InscritosVinculoDTO[] | undefined, vinculo: string): number {
+    return lista?.find(v => v.vinculo === vinculo)?.inscritos ?? 0;
   }
 
   get todoExpandido(): boolean {

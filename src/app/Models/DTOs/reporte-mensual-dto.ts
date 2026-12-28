@@ -20,6 +20,12 @@ export interface ConteoGeneroDTO {
   total: number;
 }
 
+/** Inscritos de un vínculo (Estudiante, Docente, Administrativo, Contratista; o Funcionarios / Sin vínculo). */
+export interface InscritosVinculoDTO {
+  vinculo: string;
+  inscritos: number;
+}
+
 /** Un curso se identifica por el par categoría + curso: el nombre solo se puede repetir entre categorías. */
 export interface FilaCursoDTO {
   categoria: string;
@@ -27,6 +33,8 @@ export interface FilaCursoDTO {
   publico: string | null;
   inscritos: ConteoGeneroDTO;
   atenciones: ConteoGeneroDTO;
+  /** Ausente en un backend anterior a v0.5.2: entonces la vista "Vínculo" no está disponible. */
+  inscritosPorVinculo?: InscritosVinculoDTO[];
 }
 
 /** Las personas distintas no se suman entre cursos: vienen de una consulta aparte. */
@@ -35,6 +43,7 @@ export interface SubtotalDeporteDTO {
   atenciones: ConteoGeneroDTO;
   personasDistintasInscritas: number;
   personasDistintasAtendidas: number;
+  inscritosPorVinculo?: InscritosVinculoDTO[];
 }
 
 export interface DetalleDeporteDTO {

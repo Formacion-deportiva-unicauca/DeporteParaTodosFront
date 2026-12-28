@@ -1,5 +1,6 @@
 import { FiltrosReporte, ReporteMensualDTO } from '../Models/DTOs/reporte-mensual-dto';
 import {
+  etiquetaVinculoPlural,
   CUALQUIER_PUBLICO, datosBarrasPorCurso, datosBarrasPorVinculo, datosDonaGenero, estadoDelReporte, etiquetaDirigidoA, etiquetaMes, fechaDeGeneracion,
   filtrosAvanzadosActivos, filtrosEnTexto, filtrosVacios, formatoNumero, formatoPorcentaje, hayFiltros, mesActual, mesInicial, mesesDisponibles, nombrePublico, resumenGrafica,
   valorDeFila,
@@ -75,24 +76,32 @@ describe('reporte-mensual.util', () => {
     });
   });
 
+  describe('etiquetaVinculoPlural', () => {
+    it('pone en plural los cuatro vínculos y deja Funcionarios y Sin vínculo tal cual', () => {
+      expect(['Estudiante', 'Docente', 'Administrativo', 'Contratista', 'Funcionarios', 'Sin vínculo'].map(etiquetaVinculoPlural))
+        .toEqual(['Estudiantes', 'Docentes', 'Administrativos', 'Contratistas', 'Funcionarios', 'Sin vínculo']);
+    });
+  });
+
   describe('filtros', () => {
     it('sin filtros salvo el mes: no hay filtros; con cualquiera, sí', () => {
       expect(hayFiltros(filtrosVacios('2026-10'))).toBeFalse();
-      for (const extra of [{ disciplina: 'Voleibol' }, { modalidad: 'Semillero' }, { publico: 'MIXTO' }, { vinculos: ['Docente'] },
+      for (const extra of [{ disciplina: 'Voleibol' }, { modalidad: 'Semillero' }, { publico: 'MIXTO' },
         { agruparFuncionarios: true }, { genero: 'F' }, { facultad: 'Ingeniería' }]) {
         expect(hayFiltros({ ...filtrosVacios('2026-10'), ...extra })).withContext(JSON.stringify(extra)).toBeTrue();
       }
     });
     it('los filtros activos en texto legible (para las etiquetas y el encabezado del archivo)', () => {
-      const f: FiltrosReporte = { ...filtrosVacios('2026-10'), disciplina: 'Voleibol', publico: 'FUNCIONARIO', vinculos: ['Docente', 'Contratista'],
+      const f: FiltrosReporte = { ...filtrosVacios('2026-10'), disciplina: 'Voleibol', publico: 'FUNCIONARIO',
         genero: 'F', facultad: 'Ingeniería', agruparFuncionarios: true };
       expect(filtrosEnTexto(f)).toEqual([
         { nombre: 'Mes', valor: 'Octubre de 2026' }, { nombre: 'Deporte', valor: 'Voleibol' },
-        { nombre: 'Dirigido a', valor: 'Solo para funcionarios' }, { nombre: 'Vínculo', valor: 'Docente, Contratista' },
+        { nombre: 'Dirigido a', valor: 'Solo para funcionarios' },
         { nombre: 'Agrupado', valor: 'Funcionarios (docentes, administrativos y contratistas)' },
         { nombre: 'Género', valor: 'Mujeres' }, { nombre: 'Facultad', valor: 'Ingeniería' },
       ]);
-      expect(filtrosEnTexto(filtrosVacios('2026-10')).length).toBe(1);
+      expect(filtrosEnTexto(filtrosVacios('2026-10'))).toHaveSize(1);
+      expect(filtrosEnTexto(f).map(x => x.nombre)).not.toContain('Vínculo');
     });
 
     it('los valores por defecto ("Todas", "Cualquier público") no son filtros ni etiquetas', () => {
@@ -127,12 +136,12 @@ describe('reporte-mensual.util', () => {
       expect(etiquetaDirigidoA(null)).toBe('Cualquier público');
     });
 
-    it('cuenta los filtros de "Más filtros": género, facultad, vínculo y agrupar', () => {
+    it('cuenta los filtros de "Más filtros": curso, género, facultad y programa (ya no vínculo ni agrupar)', () => {
       const base = filtrosVacios('2026-10');
       expect(filtrosAvanzadosActivos(base)).toBe(0);
       expect(filtrosAvanzadosActivos({ ...base, disciplina: 'Voleibol', modalidad: 'Semillero', publico: 'MIXTO' })).toBe(0);
-      expect(filtrosAvanzadosActivos({ ...base, genero: 'F', facultad: 'Ingeniería', vinculos: ['Docente', 'Contratista'], agruparFuncionarios: true })).toBe(4);
-      expect(filtrosAvanzadosActivos({ ...base, vinculos: ['Docente', 'Contratista'] })).toBe(1);
+      expect(filtrosAvanzadosActivos({ ...base, genero: 'F', facultad: 'Ingeniería', programa: 'Programa ficticio A' })).toBe(3);
+      expect(filtrosAvanzadosActivos({ ...base, agruparFuncionarios: true })).toBe(0);
     });
 
     it('el estado vacío distingue "sin datos del mes" de "sin resultado por filtros" como antes', () => {

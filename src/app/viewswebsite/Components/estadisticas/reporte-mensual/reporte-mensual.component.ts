@@ -14,7 +14,7 @@ import { CatalogoService } from 'src/app/services/catalogo.service';
 import { NotificacionService } from 'src/app/shared/notificacion/notificacion.service';
 import { ConsultaOpciones, CursoOpcionDTO, CursoSeleccionado, FiltrosReporte, OpcionesReporteDTO, ReporteMensualDTO } from 'src/app/Models/DTOs/reporte-mensual-dto';
 import {
-  AVISO_FACULTAD, DEFINICIONES, EstadoVistaReporte, Medida, VINCULOS, datosBarrasPorCurso, datosBarrasPorVinculo, datosDonaGenero,
+  AVISO_FACULTAD, DEFINICIONES, EstadoVistaReporte, Medida, datosBarrasPorCurso, datosBarrasPorVinculo, datosDonaGenero,
   estadoDelReporte, etiquetaDirigidoA, fechaDeGeneracion, filtrosAvanzadosActivos, filtrosEnTexto, filtrosVacios, formatoNumero, formatoPorcentaje,
   hayFiltros, mesInicial, mesesDisponibles, resumenGrafica,
 } from 'src/app/shared/reporte-mensual.util';
@@ -42,7 +42,10 @@ import { SelectorCursoComponent } from './selector-curso/selector-curso.componen
   styleUrls: ['./reporte-mensual.component.css'],
 })
 export class ReporteMensualComponent implements OnInit, OnDestroy {
-  readonly vinculos = VINCULOS;
+  /** "Inscritos por" de la tabla Detalle por curso: vive aquí porque la tabla se vuelve a dibujar con cada petición. */
+  vistaInscritos: 'genero' | 'vinculo' = 'genero';
+  /** Se pide con la casilla de la tabla, no con el formulario; "Limpiar filtros" lo apaga. */
+  agruparFuncionarios = false;
   readonly avisoFacultad = AVISO_FACULTAD;
   readonly definiciones = DEFINICIONES;
   /** Colores fijos por categoría (los mismos del PDF); además cada barra lleva su valor y hay una tabla equivalente. */
@@ -91,8 +94,8 @@ export class ReporteMensualComponent implements OnInit, OnDestroy {
     private auth: AuthService,
   ) {
     this.formulario = fb.group({
-      mes: [''], disciplina: [''], modalidad: [''], publico: [''], curso: [null as CursoSeleccionado | null], vinculos: [[] as string[]],
-      agruparFuncionarios: [false], genero: [''], facultad: [''], programa: [{ value: '', disabled: true }],
+      mes: [''], disciplina: [''], modalidad: [''], publico: [''], curso: [null as CursoSeleccionado | null],
+      genero: [''], facultad: [''], programa: [{ value: '', disabled: true }],
     });
   }
 
@@ -166,6 +169,20 @@ export class ReporteMensualComponent implements OnInit, OnDestroy {
   aplicar(): void {
     const f = this.filtrosDelFormulario();
     if (!f.mes) return;
+    this.pedir(f);
+  }
+
+  /** Casilla "Agrupar como Funcionarios": repite la consulta con los filtros YA aplicados (no con cambios sin aplicar del formulario). */
+  cambiarAgrupacion(agrupar: boolean): void {
+    this.agruparFuncionarios = agrupar;
+    this.pedir({ ...this.aplicados, agruparFuncionarios: agrupar });
+  }
+
+  cambiarVistaInscritos(vista: 'genero' | 'vinculo'): void {
+    this.vistaInscritos = vista;
+  }
+
+  private pedir(f: FiltrosReporte): void {
     this.aplicados = f;
     this.estado = 'cargando';
     this.servicio.getMensual(f).subscribe({
@@ -180,7 +197,8 @@ export class ReporteMensualComponent implements OnInit, OnDestroy {
 
   limpiar(): void {
     const mes = this.formulario.value.mes;
-    this.formulario.reset({ ...filtrosVacios(mes), vinculos: [] });
+    this.agruparFuncionarios = false;
+    this.formulario.reset({ ...filtrosVacios(mes) });
     this.aplicar();
   }
 
@@ -190,16 +208,6 @@ export class ReporteMensualComponent implements OnInit, OnDestroy {
     } else {
       this.cargarOpciones();
     }
-  }
-
-  alternarVinculo(vinculo: string, marcado: boolean): void {
-    const actuales: string[] = this.formulario.value.vinculos ?? [];
-    const nuevos = marcado ? [...actuales.filter(v => v !== vinculo), vinculo] : actuales.filter(v => v !== vinculo);
-    this.formulario.patchValue({ vinculos: this.vinculos.filter(v => nuevos.includes(v)) });
-  }
-
-  vinculoMarcado(vinculo: string): boolean {
-    return (this.formulario.value.vinculos ?? []).includes(vinculo);
   }
 
   cambiarMedida(medida: Medida): void {
@@ -278,7 +286,7 @@ export class ReporteMensualComponent implements OnInit, OnDestroy {
     const v = this.formulario.getRawValue();
     return {
       mes: v.mes ?? '', disciplina: v.disciplina ?? '', modalidad: v.modalidad ?? '', publico: v.publico ?? '',
-      vinculos: [...(v.vinculos ?? [])], agruparFuncionarios: !!v.agruparFuncionarios, genero: v.genero ?? '', facultad: v.facultad ?? '',
+      vinculos: [], agruparFuncionarios: this.agruparFuncionarios, genero: v.genero ?? '', facultad: v.facultad ?? '',
       curso: v.curso ?? null, programa: v.programa ?? '',
     };
   }
