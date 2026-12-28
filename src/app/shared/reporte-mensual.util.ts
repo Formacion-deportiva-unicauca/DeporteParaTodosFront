@@ -81,7 +81,7 @@ export function filtrosVacios(mes: string): FiltrosReporte {
 
 /** Hay algún filtro distinto del mes. */
 export function hayFiltros(f: FiltrosReporte): boolean {
-  return !!(f.disciplina || f.modalidad || f.publico || f.vinculos.length || f.agruparFuncionarios || f.genero || f.facultad
+  return !!(f.disciplina || f.modalidad || f.publico || f.agruparFuncionarios || f.genero || f.facultad
     || f.curso || f.programa);
 }
 
@@ -105,10 +105,9 @@ export function etiquetaDirigidoA(publico: string | null | undefined): string {
   }
 }
 
-/** Cuántos de los filtros de "Más filtros" (curso, facultad, programa, género, vínculo, agrupar) tienen un valor distinto del predeterminado. */
+/** Cuántos de los filtros de "Más filtros" (curso, facultad, programa, género) tienen un valor distinto del predeterminado. */
 export function filtrosAvanzadosActivos(f: FiltrosReporte): number {
-  return (f.curso ? 1 : 0) + (f.facultad ? 1 : 0) + (f.programa ? 1 : 0) + (f.genero ? 1 : 0) + (f.vinculos.length ? 1 : 0)
-    + (f.agruparFuncionarios ? 1 : 0);
+  return (f.curso ? 1 : 0) + (f.facultad ? 1 : 0) + (f.programa ? 1 : 0) + (f.genero ? 1 : 0);
 }
 
 export function nombreGenero(genero: string): string {
@@ -122,7 +121,6 @@ export function filtrosEnTexto(f: FiltrosReporte): { nombre: string; valor: stri
   if (f.modalidad) lista.push({ nombre: 'Categoría', valor: f.modalidad });
   if (f.publico) lista.push({ nombre: 'Dirigido a', valor: etiquetaDirigidoA(f.publico) });
   if (f.curso) lista.push({ nombre: 'Curso', valor: `${f.curso.curso} (${f.curso.categoria})` });
-  if (f.vinculos.length) lista.push({ nombre: 'Vínculo', valor: f.vinculos.join(', ') });
   if (f.agruparFuncionarios) lista.push({ nombre: 'Agrupado', valor: 'Funcionarios (docentes, administrativos y contratistas)' });
   if (f.genero) lista.push({ nombre: 'Género', valor: nombreGenero(f.genero) });
   if (f.facultad) lista.push({ nombre: 'Facultad', valor: f.facultad });
@@ -174,4 +172,15 @@ export function fechaDeGeneracion(ahora: Date = new Date()): string {
   return new Intl.DateTimeFormat('es-CO', {
     day: '2-digit', month: '2-digit', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true, timeZone: ZONA,
   }).format(ahora);
+}
+
+/** Plural de cada vínculo para los encabezados de la tabla; "Funcionarios" y "Sin vínculo" ya vienen así. */
+export function etiquetaVinculoPlural(vinculo: string): string {
+  switch (vinculo) {
+    case 'Estudiante': return 'Estudiantes';
+    case 'Docente': return 'Docentes';
+    case 'Administrativo': return 'Administrativos';
+    case 'Contratista': return 'Contratistas';
+    default: return vinculo;
+  }
 }

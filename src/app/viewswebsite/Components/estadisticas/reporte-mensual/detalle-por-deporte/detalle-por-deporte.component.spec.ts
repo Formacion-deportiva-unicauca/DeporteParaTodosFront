@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { DetallePorDeporteComponent } from './detalle-por-deporte.component';
-import { ConteoGeneroDTO, DetalleDeporteDTO, TotalGeneralDTO } from 'src/app/Models/DTOs/reporte-mensual-dto';
+import { ConteoGeneroDTO, DetalleDeporteDTO, InscritosVinculoDTO, TotalGeneralDTO } from 'src/app/Models/DTOs/reporte-mensual-dto';
 
 const conteo = (hombres: number, mujeres: number, sinDato = 0): ConteoGeneroDTO => ({ hombres, mujeres, sinDato, total: hombres + mujeres + sinDato });
 
@@ -16,6 +16,18 @@ const DETALLE: DetalleDeporteDTO[] = [
     subtotal: { inscritos: conteo(2, 3), atenciones: conteo(2, 2), personasDistintasInscritas: 5, personasDistintasAtendidas: 4 } },
 ];
 const TOTAL: TotalGeneralDTO = { inscritos: conteo(14, 10), atenciones: conteo(14, 13), personasDistintasInscritas: 24, personasDistintasAtendidas: 14 };
+
+const lista = (e: number, d: number, a: number, c: number): InscritosVinculoDTO[] => [
+  { vinculo: 'Estudiante', inscritos: e }, { vinculo: 'Docente', inscritos: d }, { vinculo: 'Administrativo', inscritos: a }, { vinculo: 'Contratista', inscritos: c }];
+
+/** Un curso con 6 inscritos (Estudiante 3, Docente 1, Administrativo 1, Contratista 1) y otro con 5 (todos estudiantes menos un contratista). */
+const DETALLE_V: DetalleDeporteDTO[] = [
+  { deporte: 'Baloncesto', cursos: [{ categoria: 'Recreativo', curso: 'Baloncesto masculino', publico: 'MIXTO', inscritos: conteo(3, 3), atenciones: conteo(8, 8), inscritosPorVinculo: lista(3, 1, 1, 1) }],
+    subtotal: { inscritos: conteo(3, 3), atenciones: conteo(8, 8), personasDistintasInscritas: 6, personasDistintasAtendidas: 6, inscritosPorVinculo: lista(3, 1, 1, 1) } },
+  { deporte: 'Pesas', cursos: [{ categoria: 'Recreativo', curso: 'Acondicionamiento físico nivel básico', publico: 'MIXTO', inscritos: conteo(2, 3), atenciones: conteo(2, 2), inscritosPorVinculo: lista(4, 0, 0, 1) }],
+    subtotal: { inscritos: conteo(2, 3), atenciones: conteo(2, 2), personasDistintasInscritas: 5, personasDistintasAtendidas: 4, inscritosPorVinculo: lista(4, 0, 0, 1) } },
+];
+const TOTAL_V: TotalGeneralDTO = { inscritos: conteo(5, 6), atenciones: conteo(10, 10), personasDistintasInscritas: 11, personasDistintasAtendidas: 10, inscritosPorVinculo: lista(7, 1, 1, 2) };
 
 describe('DetallePorDeporteComponent', () => {
   let fixture: ComponentFixture<DetallePorDeporteComponent>;
@@ -282,6 +294,127 @@ describe('DetallePorDeporteComponent', () => {
       expect(deporte.querySelector('.subtotal')).not.toBeNull();
       expect(q('.total-movil').textContent).toContain('24');
       expect(q('.total-movil').textContent).toContain('27');
+    });
+  });
+
+  describe('Inscritos por: Género o Vínculo', () => {
+    const conVinculos = (): void => crear(DETALLE_V, TOTAL_V);
+    const botones = (): HTMLButtonElement[] => qa('.segmentado button') as HTMLButtonElement[];
+    const elegirVinculo = (): void => { botones()[1].click(); detectar(); };
+    const subtitulosInscritos = (): string[] => qa('.vista-tabla thead .fila-subtitulos th').map(th => th.textContent!.trim());
+
+    it('el selector arranca en Género, con "Inscritos por:" y aria-pressed al día', () => {
+      conVinculos();
+      expect(q('.etiqueta-vista').textContent!.trim()).toBe('Inscritos por:');
+      expect(q('.segmentado').getAttribute('role')).toBe('group');
+      expect(botones().map(b => b.textContent!.trim())).toEqual(['Género', 'Vínculo']);
+      expect(botones().map(b => b.getAttribute('aria-pressed'))).toEqual(['true', 'false']);
+      expect(q('.agrupar')).toBeNull();
+      expect(subtitulosInscritos()).toEqual(['Total', 'Hombres', 'Mujeres', 'Total', 'Hombres', 'Mujeres']);
+    });
+
+    it('son botones nativos y enfocables (Tab, Enter y Espacio los activan), y avisan el cambio de vista', () => {
+      conVinculos();
+      const emitidos: string[] = [];
+      fixture.componentInstance.vistaChange.subscribe(v => emitidos.push(v));
+      botones().forEach(b => { expect(b.tagName).toBe('BUTTON'); expect(b.type).toBe('button'); expect(b.tabIndex).toBe(0); expect(b.disabled).toBeFalse(); });
+      botones()[1].focus();
+      expect(document.activeElement).toBe(botones()[1]);
+      elegirVinculo();
+      expect(emitidos).toEqual(['vinculo']);
+      expect(botones().map(b => b.getAttribute('aria-pressed'))).toEqual(['false', 'true']);
+      botones()[0].click();
+      detectar();
+      expect(emitidos).toEqual(['vinculo', 'genero']);
+    });
+
+    it('vista Vínculo: Total y una columna por vínculo en el orden recibido, en plural; Atenciones no cambia', () => {
+      conVinculos();
+      elegirVinculo();
+      expect(subtitulosInscritos()).toEqual(['Total', 'Estudiantes', 'Docentes', 'Administrativos', 'Contratistas', 'Total', 'Hombres', 'Mujeres']);
+      expect(q('.vista-tabla thead th.grupo').getAttribute('colspan')).toBe('5');
+    });
+
+    it('las filas de curso, de deporte y el total general usan sus propios inscritosPorVinculo', () => {
+      conVinculos();
+      elegirVinculo();
+      expect(celdas(filaDe('Baloncesto masculino'))).toEqual(['6', '3', '1', '1', '1', '16', '8', '8']);
+      expect(celdas(filaDe('Pesas'))).toEqual(['5', '4', '0', '0', '1', '4', '2', '2']);
+      expect(celdas(filaDe('Acondicionamiento físico nivel básico'))).toEqual(['5', '4', '0', '0', '1', '4', '2', '2']);
+      expect(celdas(q('tfoot .fila-total'))).toEqual(['11', '7', '1', '1', '2', '20', '10', '10']);
+    });
+
+    it('la suma de los vínculos de cada fila es igual a su Total de inscritos', () => {
+      conVinculos();
+      elegirVinculo();
+      for (const fila of [...qa('.vista-tabla tbody tr'), q('tfoot .fila-total')]) {
+        const c = celdas(fila).map(Number);
+        expect(c[1] + c[2] + c[3] + c[4]).withContext(fila.textContent!).toBe(c[0]);
+      }
+    });
+
+    it('la casilla "Agrupar como Funcionarios" solo aparece en Vínculo y avisa su valor', () => {
+      conVinculos();
+      const valores: boolean[] = [];
+      fixture.componentInstance.agruparChange.subscribe(v => valores.push(v));
+      expect(q('.agrupar')).toBeNull();
+      elegirVinculo();
+      const casilla = q<HTMLInputElement>('.agrupar input');
+      expect(casilla.type).toBe('checkbox');
+      expect(q('.agrupar').textContent!.trim()).toBe('Agrupar como Funcionarios');
+      expect(casilla.checked).toBeFalse();
+      casilla.click();
+      expect(valores).toEqual([true]);
+    });
+
+    it('agrupado: llegan Estudiante y Funcionarios y se dibujan dos columnas', () => {
+      const dos = (e: number, f: number): InscritosVinculoDTO[] => [{ vinculo: 'Estudiante', inscritos: e }, { vinculo: 'Funcionarios', inscritos: f }];
+      const detalle = DETALLE_V.map(d => ({ ...d, cursos: d.cursos.map(c => ({ ...c, inscritosPorVinculo: dos(c.inscritosPorVinculo![0].inscritos, c.inscritos.total - c.inscritosPorVinculo![0].inscritos) })),
+        subtotal: { ...d.subtotal, inscritosPorVinculo: dos(d.subtotal.inscritosPorVinculo![0].inscritos, d.subtotal.inscritos.total - d.subtotal.inscritosPorVinculo![0].inscritos) } }));
+      crear(detalle, { ...TOTAL_V, inscritosPorVinculo: dos(7, 4) });
+      fixture.componentInstance.agruparFuncionarios = true;
+      elegirVinculo();
+      expect(subtitulosInscritos()).toEqual(['Total', 'Estudiantes', 'Funcionarios', 'Total', 'Hombres', 'Mujeres']);
+      expect(celdas(filaDe('Baloncesto masculino')).slice(0, 3)).toEqual(['6', '3', '3']);
+      expect(celdas(q('tfoot .fila-total')).slice(0, 3)).toEqual(['11', '7', '4']);
+      expect(q<HTMLInputElement>('.agrupar input').checked).toBeTrue();
+    });
+
+    it('"Sin vínculo" llega al final y se muestra tal cual', () => {
+      const extra = (l: InscritosVinculoDTO[]): InscritosVinculoDTO[] => [...l, { vinculo: 'Sin vínculo', inscritos: 2 }];
+      crear(DETALLE_V.map(d => ({ ...d, subtotal: { ...d.subtotal, inscritosPorVinculo: extra(d.subtotal.inscritosPorVinculo!) } })), { ...TOTAL_V, inscritosPorVinculo: extra(TOTAL_V.inscritosPorVinculo!) });
+      elegirVinculo();
+      // Una fila de curso sin esa entrada la muestra en 0; no rompe la tabla.
+      expect(subtitulosInscritos().slice(0, 6)).toEqual(['Total', 'Estudiantes', 'Docentes', 'Administrativos', 'Contratistas', 'Sin vínculo']);
+      expect(celdas(filaDe('Baloncesto masculino')).slice(0, 6)).toEqual(['6', '3', '1', '1', '1', '0']);
+    });
+
+    it('si la respuesta no trae inscritosPorVinculo, la opción Vínculo queda deshabilitada y la tabla sigue en Género', () => {
+      crear();   // fixture sin inscritosPorVinculo (backend anterior)
+      expect(botones()[1].disabled).toBeTrue();
+      fixture.componentInstance.vista = 'vinculo';
+      fixture.componentInstance.ngOnChanges();
+      detectar();
+      expect(subtitulosInscritos()).toEqual(['Total', 'Hombres', 'Mujeres', 'Total', 'Hombres', 'Mujeres']);
+      expect(q('.agrupar')).toBeNull();
+    });
+
+    it('la nota de "sin dato de sexo" solo aparece en la vista Género', () => {
+      crear(DETALLE_V, { ...TOTAL_V, inscritos: conteo(5, 5, 1) });
+      expect(qa('.nota').map(n => n.textContent).join(' ')).toContain('sexo');
+      elegirVinculo();
+      expect(qa('.nota').map(n => n.textContent).join(' ')).not.toContain('sexo');
+    });
+
+    it('celular: cada tarjeta muestra el Total y debajo "Estudiantes: N", "Docentes: N"… en lugar de Hombres y Mujeres', () => {
+      conVinculos();
+      elegirVinculo();
+      const tarjeta = qa('.vista-tarjetas .tarjeta-curso')[0];
+      const inscritos = Array.from(tarjeta.querySelectorAll('.bloque')[0].querySelectorAll('span')).map(s => s.textContent!.trim());
+      expect(inscritos).toEqual(['Inscritos', '6', 'Estudiantes: 3', 'Docentes: 1', 'Administrativos: 1', 'Contratistas: 1']);
+      const atenciones = Array.from(tarjeta.querySelectorAll('.bloque')[1].querySelectorAll('span')).map(s => s.textContent!.trim());
+      expect(atenciones).toEqual(['Atenciones', '16', 'Hombres 8', 'Mujeres 8']);
+      expect(q('.total-movil').textContent).toContain('Estudiantes: 7');
     });
   });
 });

@@ -15,7 +15,7 @@ import { LISTADO_FICTICIO } from 'src/app/testing/listado-inscritos.fixture';
 import { AuthService } from 'src/app/services/auth.service';
 import { COLOR_GENERO } from 'src/app/shared/reporte-mensual-colores';
 import { NotificacionService } from 'src/app/shared/notificacion/notificacion.service';
-import { ConteoGeneroDTO, DetalleDeporteDTO, OpcionesReporteDTO, ReporteMensualDTO, TotalGeneralDTO } from 'src/app/Models/DTOs/reporte-mensual-dto';
+import { ConteoGeneroDTO, DetalleDeporteDTO, InscritosVinculoDTO, OpcionesReporteDTO, ReporteMensualDTO, TotalGeneralDTO } from 'src/app/Models/DTOs/reporte-mensual-dto';
 import { AVISO_FACULTAD, mesActual, mesInicial } from 'src/app/shared/reporte-mensual.util';
 
 const OPCIONES: OpcionesReporteDTO = {
@@ -291,14 +291,15 @@ describe('ReporteMensualComponent', () => {
         expect(qa('.contador-filtros').length).toBe(0);
       });
 
-      it('al pulsarlo se abre y se cierra, con aria-expanded al día; adentro están Curso, Facultad, Programa, Género y Vínculo, en ese orden', () => {
+      it('al pulsarlo se abre y se cierra, con aria-expanded al día; adentro están Curso, Facultad, Programa y Género, en ese orden, y ya no hay filtro Vínculo', () => {
         crear();
         boton().click();
         detectar();
         expect(boton().getAttribute('aria-expanded')).toBe('true');
         expect(panel().hidden).toBeFalse();
         const etiquetas = qa('#mas-filtros .campo > label, #mas-filtros .etiqueta-campo, #mas-filtros legend').map(l => (l.textContent ?? '').trim());
-        expect(etiquetas.slice(0, 5)).toEqual(['Curso (opcional)', 'Facultad', 'Programa (opcional)', 'Género', 'Vínculo']);
+        expect(etiquetas).toEqual(['Curso (opcional)', 'Facultad', 'Programa (opcional)', 'Género']);
+        expect(qa('#mas-filtros input[type=checkbox]')).toHaveSize(0);
         boton().click();
         detectar();
         expect(boton().getAttribute('aria-expanded')).toBe('false');
@@ -529,22 +530,79 @@ describe('ReporteMensualComponent', () => {
     });
   });
 
-  it('vínculo: se marcan los que se quieren, en el orden de siempre, y "Agrupar como Funcionarios" se envía aparte', () => {
-    crear();
-    servicio.getMensual.calls.reset();
+  describe('Inscritos por vínculo', () => {
+    const lista = (e: number, d: number, ad: number, c: number): InscritosVinculoDTO[] => [
+      { vinculo: 'Estudiante', inscritos: e }, { vinculo: 'Docente', inscritos: d }, { vinculo: 'Administrativo', inscritos: ad }, { vinculo: 'Contratista', inscritos: c }];
+    const conVinculo = (listaDe: (total: number) => InscritosVinculoDTO[]): Partial<ReporteMensualDTO> => ({
+      detallePorDeporte: DETALLE.map(d => ({ ...d,
+        cursos: d.cursos.map(c => ({ ...c, inscritosPorVinculo: listaDe(c.inscritos.total) })),
+        subtotal: { ...d.subtotal, inscritosPorVinculo: listaDe(d.subtotal.inscritos.total) } })),
+      totalGeneral: { ...TOTAL_GENERAL, inscritosPorVinculo: listaDe(24) },
+    });
+    const completo = conVinculo(t => lista(t, 0, 0, 0));
+    const agrupado = conVinculo(t => [{ vinculo: 'Estudiante', inscritos: t - 1 }, { vinculo: 'Funcionarios', inscritos: 1 }]);
+    const botonVista = (i: number): HTMLButtonElement => qa('.segmentado button')[i] as HTMLButtonElement;
+    const encabezados = (): string[] => qa('app-detalle-por-deporte thead .fila-subtitulos th').map(th => th.textContent!.trim());
 
-    const casillas = qa('.grupo-vinculo input[type=checkbox]') as HTMLInputElement[];
-    expect(casillas.length).toBe(5);
-    const marcar = (i: number): void => { casillas[i].checked = true; casillas[i].dispatchEvent(new Event('change')); };
-    marcar(3);   // Contratista
-    marcar(1);   // Docente
-    casillas[4].checked = true; casillas[4].dispatchEvent(new Event('change'));   // Agrupar
-    detectar();
-    aplicar();
+    it('el formulario ya no tiene el filtro Vínculo y la petición no envía vinculo ni agruparFuncionarios', () => {
+      crear();
+      expect(qa('.grupo-vinculo')).toHaveSize(0);
+      expect(texto()).not.toContain('Vínculo:');
+      const f = servicio.getMensual.calls.mostRecent().args[0];
+      expect(f.vinculos).toHaveSize(0);
+      expect(f.agruparFuncionarios).toBeFalse();
+    });
 
-    const f = servicio.getMensual.calls.mostRecent().args[0];
-    expect(f.vinculos).toEqual(['Docente', 'Contratista']);
-    expect(f.agruparFuncionarios).toBeTrue();
+    it('al elegir Vínculo aparece la casilla; marcarla pide el reporte con los filtros YA aplicados más agruparFuncionarios, sin los cambios sin aplicar', () => {
+      servicio.getMensual.and.returnValue(of(reporte(completo)));
+      crear();
+      poner('f-deporte', 'Futbol');     // sin aplicar
+      expect(servicio.getMensual).toHaveBeenCalledTimes(1);
+      botonVista(1).click(); detectar();
+      expect(botonVista(1).getAttribute('aria-pressed')).toBe('true');
+      expect(encabezados().slice(0, 5)).toEqual(['Total', 'Estudiantes', 'Docentes', 'Administrativos', 'Contratistas']);
+
+      servicio.getMensual.and.returnValue(of(reporte(agrupado)));
+      const casilla = q<HTMLInputElement>('app-detalle-por-deporte .agrupar input');
+      casilla.click(); detectar();
+
+      expect(servicio.getMensual).toHaveBeenCalledTimes(2);
+      const f = servicio.getMensual.calls.mostRecent().args[0];
+      expect(f.agruparFuncionarios).toBeTrue();
+      expect(f.disciplina).toBe('');      // el deporte escrito en el formulario no se aplicó
+      expect(f.vinculos).toHaveSize(0);
+      // La vista Vínculo sigue elegida tras recargar, ahora con dos columnas.
+      expect(botonVista(1).getAttribute('aria-pressed')).toBe('true');
+      expect(encabezados().slice(0, 3)).toEqual(['Total', 'Estudiantes', 'Funcionarios']);
+      expect(q<HTMLInputElement>('app-detalle-por-deporte .agrupar input').checked).toBeTrue();
+    });
+
+    it('con agrupar, la etiqueta de filtros aplicados lo dice, "Aplicar" lo conserva y "Limpiar filtros" lo apaga', () => {
+      servicio.getMensual.and.returnValue(of(reporte(completo)));
+      crear();
+      botonVista(1).click(); detectar();
+      q<HTMLInputElement>('app-detalle-por-deporte .agrupar input').click(); detectar();
+      expect(qa('.etiqueta-filtro').map(e => e.textContent)).toContain('Agrupado: Funcionarios (docentes, administrativos y contratistas)');
+      aplicar();
+      expect(servicio.getMensual.calls.mostRecent().args[0].agruparFuncionarios).toBeTrue();
+      q<HTMLButtonElement>('.btn-limpiar').click(); detectar();
+      expect(servicio.getMensual.calls.mostRecent().args[0].agruparFuncionarios).toBeFalse();
+    });
+
+    it('con un backend anterior (sin inscritosPorVinculo) la opción Vínculo queda deshabilitada', () => {
+      crear();
+      expect(botonVista(1).disabled).toBeTrue();
+      expect(botonVista(0).getAttribute('aria-pressed')).toBe('true');
+    });
+
+    it('agrupar cambia también la gráfica y la tabla "por vínculo" (porVinculo del backend); el resto de los KPIs no', () => {
+      servicio.getMensual.and.returnValue(of(reporte(completo)));
+      crear();
+      botonVista(1).click(); detectar();
+      servicio.getMensual.and.returnValue(of(reporte({ ...agrupado, porVinculo: [{ vinculo: 'Estudiante', inscritos: 20, atenciones: 80 }, { vinculo: 'Funcionarios', inscritos: 10, atenciones: 30 }] })));
+      q<HTMLInputElement>('app-detalle-por-deporte .agrupar input').click(); detectar();
+      expect(q('.resumen-vinculo').textContent).toContain('Funcionarios');
+    });
   });
 
   it('facultad: avisa que administrativos y contratistas no se incluyen, al elegirla y al aplicarla; sin facultad no hay aviso', () => {

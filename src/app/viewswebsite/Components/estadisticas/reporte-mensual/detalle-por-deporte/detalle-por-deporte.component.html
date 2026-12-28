@@ -10,6 +10,20 @@
   <p class="vacio" *ngIf="!detalle.length">{{ textoVacio }}</p>
 
   <ng-container *ngIf="detalle.length">
+    <!-- Inscritos por: Género o Vínculo (la casilla solo aplica a Vínculo) -->
+    <div class="selector-vista">
+      <span id="etiqueta-vista" class="etiqueta-vista">Inscritos por:</span>
+      <div class="segmentado" role="group" aria-labelledby="etiqueta-vista">
+        <button type="button" [attr.aria-pressed]="!porVinculo" (click)="elegirVista('genero')">Género</button>
+        <button type="button" [attr.aria-pressed]="porVinculo" [disabled]="!vinculoDisponible" [attr.aria-describedby]="vinculoDisponible ? null : 'sin-vinculo'"
+                (click)="elegirVista('vinculo')">Vínculo</button>
+      </div>
+      <label class="agrupar" *ngIf="porVinculo">
+        <input type="checkbox" [checked]="agruparFuncionarios" (change)="alCambiarAgrupacion($event)" /> Agrupar como Funcionarios
+      </label>
+      <span id="sin-vinculo" class="solo-lectores" *ngIf="!vinculoDisponible">El desglose por vínculo no está disponible todavía.</span>
+    </div>
+
     <!-- Computador: tabla -->
     <div class="vista-tabla" tabindex="0" role="region" aria-label="Tabla de detalle por curso" (scroll)="ayudaAbierta = null">
       <table class="tabla">
@@ -17,7 +31,7 @@
         <thead>
           <tr>
             <th scope="col" rowspan="2" class="col-curso">Curso</th>
-            <th scope="colgroup" colspan="3" class="grupo">Inscritos
+            <th scope="colgroup" [attr.colspan]="columnasInscritos" class="grupo">Inscritos
               <button type="button" class="ayuda-grupo" #ayudaInscritos data-ayuda="inscritos" aria-label="¿Qué significa Inscritos?"
                       [attr.aria-expanded]="ayudaAbierta === 'inscritos'" [attr.aria-controls]="ayudaAbierta === 'inscritos' ? 'tooltip-ayuda' : null"
                       (click)="alternarAyuda('inscritos', ayudaInscritos, seccion)">?</button>
@@ -29,7 +43,9 @@
             </th>
           </tr>
           <tr class="fila-subtitulos">
-            <th scope="col" class="num total">Total</th><th scope="col" class="num">Hombres</th><th scope="col" class="num">Mujeres</th>
+            <th scope="col" class="num total">Total</th>
+            <ng-container *ngIf="!porVinculo"><th scope="col" class="num">Hombres</th><th scope="col" class="num">Mujeres</th></ng-container>
+            <ng-container *ngIf="porVinculo"><th scope="col" class="num columna-vinculo" *ngFor="let v of columnasVinculo">{{ etiquetaPlural(v) }}</th></ng-container>
             <th scope="col" class="num total inicio-atenciones col-atenciones">Total</th><th scope="col" class="num col-atenciones">Hombres</th><th scope="col" class="num col-atenciones">Mujeres</th>
           </tr>
         </thead>
@@ -44,8 +60,13 @@
               </button>
             </th>
             <td class="num total">{{ numero(d.subtotal.inscritos.total) }}</td>
-            <td class="num sexo">{{ numero(d.subtotal.inscritos.hombres) }}</td>
-            <td class="num sexo">{{ numero(d.subtotal.inscritos.mujeres) }}</td>
+            <ng-container *ngIf="!porVinculo">
+              <td class="num sexo">{{ numero(d.subtotal.inscritos.hombres) }}</td>
+              <td class="num sexo">{{ numero(d.subtotal.inscritos.mujeres) }}</td>
+            </ng-container>
+            <ng-container *ngIf="porVinculo">
+              <td class="num sexo" *ngFor="let v of columnasVinculo">{{ numero(cantidad(d.subtotal.inscritosPorVinculo, v)) }}</td>
+            </ng-container>
             <td class="num total inicio-atenciones col-atenciones">{{ numero(d.subtotal.atenciones.total) }}</td>
             <td class="num sexo col-atenciones">{{ numero(d.subtotal.atenciones.hombres) }}</td>
             <td class="num sexo col-atenciones">{{ numero(d.subtotal.atenciones.mujeres) }}</td>
@@ -61,8 +82,13 @@
                 <button type="button" class="ver-estudiantes" [attr.aria-label]="'Ver estudiantes de ' + c.curso" (click)="verEstudiantes.emit({ categoria: c.categoria, curso: c.curso })"><mat-icon aria-hidden="true">groups</mat-icon> Ver estudiantes</button>
               </th>
               <td class="num total">{{ numero(c.inscritos.total) }}</td>
-              <td class="num sexo">{{ numero(c.inscritos.hombres) }}</td>
-              <td class="num sexo">{{ numero(c.inscritos.mujeres) }}</td>
+              <ng-container *ngIf="!porVinculo">
+                <td class="num sexo">{{ numero(c.inscritos.hombres) }}</td>
+                <td class="num sexo">{{ numero(c.inscritos.mujeres) }}</td>
+              </ng-container>
+              <ng-container *ngIf="porVinculo">
+                <td class="num sexo" *ngFor="let v of columnasVinculo">{{ numero(cantidad(c.inscritosPorVinculo, v)) }}</td>
+              </ng-container>
               <td class="num total inicio-atenciones col-atenciones">{{ numero(c.atenciones.total) }}</td>
               <td class="num sexo col-atenciones">{{ numero(c.atenciones.hombres) }}</td>
               <td class="num sexo col-atenciones">{{ numero(c.atenciones.mujeres) }}</td>
@@ -73,8 +99,13 @@
           <tr class="fila-total">
             <th scope="row">Total general</th>
             <td class="num total">{{ numero(t.inscritos.total) }}</td>
-            <td class="num sexo">{{ numero(t.inscritos.hombres) }}</td>
-            <td class="num sexo">{{ numero(t.inscritos.mujeres) }}</td>
+            <ng-container *ngIf="!porVinculo">
+              <td class="num sexo">{{ numero(t.inscritos.hombres) }}</td>
+              <td class="num sexo">{{ numero(t.inscritos.mujeres) }}</td>
+            </ng-container>
+            <ng-container *ngIf="porVinculo">
+              <td class="num sexo" *ngFor="let v of columnasVinculo">{{ numero(cantidad(t.inscritosPorVinculo, v)) }}</td>
+            </ng-container>
             <td class="num total inicio-atenciones col-atenciones">{{ numero(t.atenciones.total) }}</td>
             <td class="num sexo col-atenciones">{{ numero(t.atenciones.hombres) }}</td>
             <td class="num sexo col-atenciones">{{ numero(t.atenciones.mujeres) }}</td>
@@ -96,8 +127,13 @@
           <div class="bloque">
             <span class="titulo-bloque">Inscritos</span>
             <span class="cifra-total">{{ numero(d.subtotal.inscritos.total) }}</span>
-            <span class="cifra-sexo">Hombres {{ numero(d.subtotal.inscritos.hombres) }}</span>
-            <span class="cifra-sexo">Mujeres {{ numero(d.subtotal.inscritos.mujeres) }}</span>
+            <ng-container *ngIf="!porVinculo">
+              <span class="cifra-sexo">Hombres {{ numero(d.subtotal.inscritos.hombres) }}</span>
+              <span class="cifra-sexo">Mujeres {{ numero(d.subtotal.inscritos.mujeres) }}</span>
+            </ng-container>
+            <ng-container *ngIf="porVinculo">
+              <span class="cifra-sexo" *ngFor="let v of columnasVinculo">{{ etiquetaPlural(v) }}: {{ numero(cantidad(d.subtotal.inscritosPorVinculo, v)) }}</span>
+            </ng-container>
           </div>
           <div class="bloque col-atenciones">
             <span class="titulo-bloque">Atenciones</span>
@@ -119,8 +155,13 @@
                 <div class="bloque">
                   <span class="titulo-bloque">Inscritos</span>
                   <span class="cifra-total">{{ numero(c.inscritos.total) }}</span>
-                  <span class="cifra-sexo">Hombres {{ numero(c.inscritos.hombres) }}</span>
-                  <span class="cifra-sexo">Mujeres {{ numero(c.inscritos.mujeres) }}</span>
+                  <ng-container *ngIf="!porVinculo">
+                    <span class="cifra-sexo">Hombres {{ numero(c.inscritos.hombres) }}</span>
+                    <span class="cifra-sexo">Mujeres {{ numero(c.inscritos.mujeres) }}</span>
+                  </ng-container>
+                  <ng-container *ngIf="porVinculo">
+                    <span class="cifra-sexo" *ngFor="let v of columnasVinculo">{{ etiquetaPlural(v) }}: {{ numero(cantidad(c.inscritosPorVinculo, v)) }}</span>
+                  </ng-container>
                 </div>
                 <div class="bloque col-atenciones">
                   <span class="titulo-bloque">Atenciones</span>
@@ -139,8 +180,13 @@
           <div class="bloque">
             <span class="titulo-bloque">Inscritos</span>
             <span class="cifra-total">{{ numero(t.inscritos.total) }}</span>
-            <span class="cifra-sexo">Hombres {{ numero(t.inscritos.hombres) }}</span>
-            <span class="cifra-sexo">Mujeres {{ numero(t.inscritos.mujeres) }}</span>
+            <ng-container *ngIf="!porVinculo">
+              <span class="cifra-sexo">Hombres {{ numero(t.inscritos.hombres) }}</span>
+              <span class="cifra-sexo">Mujeres {{ numero(t.inscritos.mujeres) }}</span>
+            </ng-container>
+            <ng-container *ngIf="porVinculo">
+              <span class="cifra-sexo" *ngFor="let v of columnasVinculo">{{ etiquetaPlural(v) }}: {{ numero(cantidad(t.inscritosPorVinculo, v)) }}</span>
+            </ng-container>
           </div>
           <div class="bloque col-atenciones">
             <span class="titulo-bloque">Atenciones</span>
@@ -155,6 +201,6 @@
     <div *ngIf="ayudaAbierta" id="tooltip-ayuda" class="tooltip-ayuda" [style.top.px]="posicionAyuda.top" [style.left.px]="posicionAyuda.left">{{ textosAyuda[ayudaAbierta] }}</div>
 
     <p class="nota" *ngIf="notas.personasDistintas">{{ notas.personasDistintas }}</p>
-    <p class="nota" *ngIf="notas.sinDato">{{ notas.sinDato }}</p>
+    <p class="nota" *ngIf="notas.sinDato && !porVinculo">{{ notas.sinDato }}</p>
   </ng-container>
 </section>

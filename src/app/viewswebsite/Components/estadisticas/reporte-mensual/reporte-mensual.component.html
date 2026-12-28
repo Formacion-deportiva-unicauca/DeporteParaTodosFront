@@ -90,19 +90,6 @@
             <option value="F">Mujeres</option>
           </select>
         </div>
-        <fieldset class="campo grupo-vinculo">
-          <legend>Vínculo</legend>
-          <div class="casillas">
-            <label class="casilla-etiqueta" *ngFor="let v of vinculos">
-              <input type="checkbox" class="casilla" [checked]="vinculoMarcado(v)" (change)="alternarVinculo(v, $any($event.target).checked)" />
-              {{ v }}
-            </label>
-          </div>
-          <label class="casilla-etiqueta agrupar">
-            <input type="checkbox" class="casilla" formControlName="agruparFuncionarios" />
-            Agrupar como Funcionarios
-          </label>
-        </fieldset>
       </div>
 
       <div class="filtros-acciones">
@@ -301,6 +288,8 @@
 
       <!-- Detalle por curso -->
       <app-detalle-por-deporte [detalle]="reporte.detallePorDeporte" [total]="reporte.totalGeneral"
+        [vista]="vistaInscritos" (vistaChange)="cambiarVistaInscritos($event)"
+        [agruparFuncionarios]="agruparFuncionarios" (agruparChange)="cambiarAgrupacion($event)"
         (verEstudiantes)="abrirListado($event)"></app-detalle-por-deporte>
       <details class="como-se-calcula">
         <summary>¿Cómo se calcula?</summary>
