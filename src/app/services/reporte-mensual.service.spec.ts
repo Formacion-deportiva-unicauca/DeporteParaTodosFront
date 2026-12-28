@@ -77,6 +77,29 @@ describe('ReporteMensualService', () => {
     req.flush({});
   });
 
+  it('listado de inscritos: manda categoria+curso del mes aplicado y, sin grupo, ni grpAnio ni grpIterable', () => {
+    servicio.getInscritosCurso({ categoria: 'Recreativo', curso: 'Baloncesto masculino', anio: 2026, mes: 11 }).subscribe();
+    const req = http.expectOne(r => r.url === `${environment.apiUrl}/reportes/mensual/cursos/inscritos`);
+    expect(req.request.method).toBe('GET');
+    expect(req.request.params.keys().sort()).toEqual(['anio', 'categoria', 'curso', 'mes']);
+    expect(req.request.params.get('categoria')).toBe('Recreativo');
+    expect(req.request.params.get('curso')).toBe('Baloncesto masculino');
+    req.flush({});
+  });
+
+  it('listado de inscritos: grpAnio y grpIterable van siempre juntos', () => {
+    servicio.getInscritosCurso({ categoria: 'A', curso: 'B', anio: 2026, mes: 3, grupo: { grpAnio: 2026, grpIterable: 2 } }).subscribe();
+    const req = http.expectOne(r => r.url === `${environment.apiUrl}/reportes/mensual/cursos/inscritos`);
+    expect(req.request.params.get('grpAnio')).toBe('2026');
+    expect(req.request.params.get('grpIterable')).toBe('2');
+    req.flush({});
+    servicio.getInscritosCurso({ categoria: 'A', curso: 'B', anio: 2026, mes: 3, grupo: null }).subscribe();
+    const sin = http.expectOne(r => r.url === `${environment.apiUrl}/reportes/mensual/cursos/inscritos`);
+    expect(sin.request.params.has('grpAnio')).toBeFalse();
+    expect(sin.request.params.has('grpIterable')).toBeFalse();
+    sin.flush({});
+  });
+
   it('pide las opciones de los filtros', () => {
     servicio.getOpciones().subscribe(o => expect(o.primerMes).toBe('2026-10'));
     const req = http.expectOne(`${environment.apiUrl}/reportes/mensual/opciones`);

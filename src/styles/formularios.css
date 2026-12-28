@@ -407,3 +407,11 @@ html .mat-mdc-menu-item:focus-visible { outline: 3px solid var(--color-terciario
 /* Acción destructiva dentro de un menú (p. ej. "Eliminar" del engranaje de un curso): rol de error, nunca rojo */
 html .mat-mdc-menu-item.accion-eliminar .mat-mdc-menu-item-text,
 html .mat-mdc-menu-item.accion-eliminar .mat-icon { color: var(--color-error-texto) !important; }
+
+/* ── Panel lateral (listado de inscritos): a la derecha, ~430 px, con capa tenue; en celular, pantalla completa ── */
+html .cdk-overlay-pane.panel-lateral { max-height: 100dvh; }
+html .panel-lateral .mat-mdc-dialog-surface { border-radius: 0; box-shadow: -4px 0 16px rgba(0, 0, 0, 0.2); }
+html .panel-lateral .mat-mdc-dialog-container .mdc-dialog__surface { overflow: hidden; }
+@media (max-width: 767.98px) {
+  html .cdk-overlay-pane.panel-lateral { width: 100vw !important; max-width: 100vw !important; }
+}

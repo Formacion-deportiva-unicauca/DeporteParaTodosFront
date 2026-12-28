@@ -2,6 +2,7 @@ import { Component, OnDestroy, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
+import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { Color, NgxChartsModule, ScaleType } from '@swimlane/ngx-charts';
 import { EMPTY, Subscription, catchError, distinctUntilChanged, filter, map, of, switchMap } from 'rxjs';
@@ -24,6 +25,7 @@ import { cargarImagenPng } from 'src/app/shared/reporte-mensual-logo';
 import { CONFIG_INSTITUCIONAL } from 'src/app/shared/reporte-institucional.config';
 import { COLOR_GENERO, colorDeVinculo } from 'src/app/shared/reporte-mensual-colores';
 import { AuthService } from 'src/app/services/auth.service';
+import { ListadoInscritosComponent } from './listado-inscritos/listado-inscritos.component';
 import { DetallePorDeporteComponent } from './detalle-por-deporte/detalle-por-deporte.component';
 import { SelectorCursoComponent } from './selector-curso/selector-curso.component';
 
@@ -35,7 +37,7 @@ import { SelectorCursoComponent } from './selector-curso/selector-curso.componen
   selector: 'app-reporte-mensual',
   standalone: true,
   imports: [CommonModule, ReactiveFormsModule, RouterLink, MatIconModule, NgxChartsModule, SidenavComponent, EsqueletoComponent,
-    DetallePorDeporteComponent, SelectorCursoComponent],
+    DetallePorDeporteComponent, SelectorCursoComponent, MatDialogModule],
   templateUrl: './reporte-mensual.component.html',
   styleUrls: ['./reporte-mensual.component.css'],
 })
@@ -85,6 +87,7 @@ export class ReporteMensualComponent implements OnInit, OnDestroy {
     private catalogo: CatalogoService,
     private notificaciones: NotificacionService,
     private router: Router,
+    private dialog: MatDialog,
     private auth: AuthService,
   ) {
     this.formulario = fb.group({
@@ -206,6 +209,22 @@ export class ReporteMensualComponent implements OnInit, OnDestroy {
 
   alternarTabla(): void {
     this.verTabla = !this.verTabla;
+  }
+
+  /** Abre el panel del curso con el mes del reporte YA aplicado (no el del formulario sin aplicar). El foco vuelve al enlace al cerrarlo. */
+  abrirListado(curso: CursoSeleccionado): void {
+    const [anio, mes] = this.aplicados.mes.split('-').map(Number);
+    this.dialog.open(ListadoInscritosComponent, {
+      data: { categoria: curso.categoria, curso: curso.curso, anio, mes, mesClave: this.aplicados.mes },
+      position: { top: '0', right: '0' },
+      width: '430px',
+      maxWidth: '100vw',
+      height: '100dvh',
+      panelClass: 'panel-lateral',
+      ariaLabelledBy: 'titulo-inscritos',
+      autoFocus: 'first-tabbable',
+      restoreFocus: true,
+    });
   }
 
   irAInicio(evento: Event): void {

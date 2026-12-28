@@ -93,6 +93,38 @@ describe('DetallePorDeporteComponent', () => {
     expect(qa('.vista-tabla tbody th').every(th => th.getAttribute('scope') === 'row')).toBeTrue();
   });
 
+  describe('"Ver estudiantes"', () => {
+    it('cada curso de la tabla lleva un botón con ícono y texto "Ver estudiantes" y nombre accesible con el curso', () => {
+      crear();
+      const botones = qa('.vista-tabla .ver-estudiantes') as HTMLButtonElement[];
+      expect(botones).toHaveSize(4);
+      expect(botones[2].textContent!.trim()).toContain('Ver estudiantes');
+      expect(botones[2].getAttribute('aria-label')).toBe('Ver estudiantes de Baloncesto masculino');
+      expect(botones[2].querySelector('mat-icon')!.getAttribute('aria-hidden')).toBe('true');
+      expect(botones[2].type).toBe('button');
+    });
+
+    it('las filas de deporte no lo llevan, y cada tarjeta de celular sí', () => {
+      crear();
+      expect(qa('.vista-tabla .fila-deporte .ver-estudiantes')).toHaveSize(0);
+      const tarjetas = qa('.vista-tarjetas .tarjeta-curso .ver-estudiantes');
+      expect(tarjetas).toHaveSize(4);
+      expect(tarjetas[0].getAttribute('aria-label')).toBe('Ver estudiantes de Ajedrez funcionarios');
+    });
+
+    it('al pulsarlo emite el par categoría + curso (nunca solo el nombre), en escritorio y en celular', () => {
+      crear();
+      const emitidos: { categoria: string; curso: string }[] = [];
+      fixture.componentInstance.verEstudiantes.subscribe(c => emitidos.push(c));
+      (qa('.vista-tabla .ver-estudiantes')[1] as HTMLButtonElement).click();
+      (qa('.vista-tarjetas .ver-estudiantes')[2] as HTMLButtonElement).click();
+      expect(emitidos).toEqual([
+        { categoria: 'Semillero', curso: 'Atletismo semillero' },
+        { categoria: 'Recreativo', curso: 'Baloncesto masculino' },
+      ]);
+    });
+  });
+
   describe('contraer y expandir', () => {
     it('por defecto todo está expandido y el enlace dice "Contraer todo"', () => {
       crear();
