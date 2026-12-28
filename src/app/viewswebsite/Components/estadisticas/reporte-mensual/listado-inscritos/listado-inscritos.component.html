@@ -1,0 +1,87 @@
+<div class="panel">
+  <header class="cabecera">
+    <button type="button" class="volver" (click)="cerrar()"><mat-icon aria-hidden="true">arrow_back</mat-icon> Volver</button>
+    <button type="button" class="cerrar" aria-label="Cerrar listado de inscritos" (click)="cerrar()"><mat-icon aria-hidden="true">close</mat-icon></button>
+    <p class="sobretitulo">Listado de inscritos</p>
+    <h2 id="titulo-inscritos" class="curso">{{ datos.curso }}</h2>
+    <p class="deporte" *ngIf="respuesta">{{ respuesta.curso.deporte }}</p>
+    <p class="etiquetas" *ngIf="respuesta">
+      <span class="etiqueta">{{ respuesta.curso.categoria }}</span>
+      <span class="etiqueta">{{ nombrePublico(respuesta.curso.publico) }}</span>
+    </p>
+  </header>
+
+  <div class="acciones">
+    <div class="botones">
+      <button type="button" class="btn-secundario" [disabled]="!puedeDescargar" (click)="descargarExcel()">
+        <mat-icon aria-hidden="true">table_view</mat-icon> {{ descargando === 'excel' ? 'Generando…' : 'Exportar Excel' }}
+      </button>
+      <button type="button" class="btn-principal" [disabled]="!puedeDescargar" (click)="descargarPdf()">
+        <mat-icon aria-hidden="true">picture_as_pdf</mat-icon> {{ descargando === 'pdf' ? 'Generando…' : 'Descargar PDF' }}
+      </button>
+    </div>
+    <p class="ayuda">Se descarga lo que ve ahora (grupo y búsqueda aplicados).</p>
+    <p class="aviso"><mat-icon aria-hidden="true">lock</mat-icon> {{ aviso }}</p>
+  </div>
+
+  <div class="cuerpo">
+    <div class="campo" *ngIf="grupos.length">
+      <label for="listado-grupo">Grupo</label>
+      <select id="listado-grupo" class="control" [value]="grupoClave" (change)="cambiarGrupo($any($event.target).value)">
+        <option value="">Todos los grupos</option>
+        <option *ngFor="let g of grupos" [value]="claveGrupo(g)">{{ etiquetaGrupo(g) }}</option>
+      </select>
+    </div>
+
+    <output class="resumen" *ngIf="estado === 'listo' && respuesta">{{ resumen }}</output>
+
+    <div class="campo" *ngIf="estado === 'listo' && !sinInscritos">
+      <label for="listado-buscar">Buscar por nombre</label>
+      <input id="listado-buscar" type="search" class="control" autocomplete="off" [value]="busqueda" (input)="buscar($any($event.target).value)" />
+    </div>
+
+    <output class="estado" *ngIf="estado === 'cargando'" aria-busy="true">Cargando el listado…</output>
+
+    <div class="estado estado-error" *ngIf="estado === 'error'" role="alert">
+      <mat-icon aria-hidden="true">error_outline</mat-icon>
+      <p>{{ error.mensaje }}</p>
+      <button type="button" class="btn-secundario" *ngIf="error.reintentar" (click)="cargar()">Reintentar</button>
+    </div>
+
+    <p class="estado" *ngIf="sinInscritos">{{ grupoElegido ? 'Este grupo no tiene inscritos este mes' : 'Este curso no tiene inscritos este mes' }}</p>
+    <p class="estado" *ngIf="sinCoincidencias">Ninguna persona coincide con la búsqueda</p>
+
+    <ng-container *ngIf="estado === 'listo' && visibles.length">
+      <!-- Pantallas grandes: tabla de tres columnas -->
+      <table class="tabla">
+        <caption class="solo-lectores">Personas inscritas</caption>
+        <thead>
+          <tr>
+            <th scope="col">Persona</th>
+            <th scope="col" *ngIf="!grupoElegido">Grupo</th>
+            <th scope="col" class="num">Atenciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let p of visibles">
+            <th scope="row" class="persona"><span class="nombre">{{ p.nombreCompleto }}</span><span class="detalle">{{ lineaPersona(p) }}</span></th>
+            <td *ngIf="!grupoElegido">{{ p.grupo }}</td>
+            <td class="num">{{ p.atenciones }}</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <!-- Celular: tarjetas -->
+      <ul class="tarjetas">
+        <li class="tarjeta" *ngFor="let p of visibles">
+          <span class="nombre">{{ p.nombreCompleto }}</span>
+          <span class="detalle">{{ lineaPersona(p) }}</span>
+          <span class="pie-tarjeta">
+            <span *ngIf="!grupoElegido && p.grupo">{{ p.grupo }}</span>
+            <span class="atenciones">Atenciones: <strong>{{ p.atenciones }}</strong></span>
+          </span>
+        </li>
+      </ul>
+    </ng-container>
+  </div>
+</div>

@@ -41,6 +41,10 @@ button:focus-visible, .vista-tabla:focus-visible { outline: 3px solid var(--colo
 .etiquetas { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.25rem; }
 .etiqueta { padding: 0.05rem 0.55rem; border-radius: var(--radio-total); background: #eef1fa; font-size: 0.75rem; line-height: 1.5; color: #3b4261; }
 
+.ver-estudiantes { display: inline-flex; align-items: center; gap: 0.25rem; min-height: 44px; margin-top: 0.1rem; padding: 0; border: 0; background: transparent;
+  font: 600 var(--texto-caption) var(--fuente-titulos); color: #000066; text-decoration: underline; cursor: pointer; }
+.ver-estudiantes mat-icon { width: 18px; height: 18px; font-size: 18px; }
+
 /* Ayuda "?" */
 .ayuda-grupo { width: 24px; height: 24px; margin-left: 0.35rem; padding: 0; border: 1.5px solid #000066; border-radius: 50%; background: #fff; color: #000066;
   font: 700 14px/1 var(--fuente-titulos); cursor: pointer; vertical-align: middle; }

@@ -9,6 +9,9 @@ import { ReporteMensualComponent } from './reporte-mensual.component';
 import { ReporteMensualService } from 'src/app/services/reporte-mensual.service';
 import { PerfilService } from 'src/app/services/perfil.service';
 import { CatalogoService } from 'src/app/services/catalogo.service';
+import { ApplicationRef } from '@angular/core';
+import { MatDialog, MatDialogModule } from '@angular/material/dialog';
+import { LISTADO_FICTICIO } from 'src/app/testing/listado-inscritos.fixture';
 import { AuthService } from 'src/app/services/auth.service';
 import { COLOR_GENERO } from 'src/app/shared/reporte-mensual-colores';
 import { NotificacionService } from 'src/app/shared/notificacion/notificacion.service';
@@ -96,12 +99,13 @@ describe('ReporteMensualComponent', () => {
   beforeEach(async () => {
     catalogo = jasmine.createSpyObj('CatalogoService', ['getProgramas']);
     catalogo.getProgramas.and.returnValue(of(['Programa ficticio A', 'Programa ficticio B']));
-    servicio = jasmine.createSpyObj('ReporteMensualService', ['getMensual', 'getOpciones']);
+    servicio = jasmine.createSpyObj('ReporteMensualService', ['getMensual', 'getOpciones', 'getInscritosCurso']);
+    servicio.getInscritosCurso.and.returnValue(of(LISTADO_FICTICIO));
     servicio.getOpciones.and.returnValue(of(OPCIONES));
     servicio.getMensual.and.returnValue(of(reporte()));
     perfil$ = new BehaviorSubject<string>('');
     await TestBed.configureTestingModule({
-      imports: [ReporteMensualComponent, RouterTestingModule, NoopAnimationsModule, HttpClientTestingModule],
+      imports: [ReporteMensualComponent, RouterTestingModule, NoopAnimationsModule, HttpClientTestingModule, MatDialogModule],
       providers: [
         { provide: ReporteMensualService, useValue: servicio },
         { provide: PerfilService, useValue: { perfil$: perfil$.asObservable() } },
@@ -468,7 +472,43 @@ describe('ReporteMensualComponent', () => {
       });
     });
 
-    describe('errores 422', () => {
+    describe('panel "Ver estudiantes"', () => {
+    afterEach(() => TestBed.inject(MatDialog).closeAll());
+
+    it('al pulsar "Ver estudiantes" se abre el panel de ese curso con categoria+curso', () => {
+      crear();
+      (qa('app-detalle-por-deporte .vista-tabla .ver-estudiantes')[2] as HTMLButtonElement).click();
+      detectar();
+      TestBed.inject(ApplicationRef).tick();      // el panel vive fuera del componente: se dibuja con el ciclo de la aplicación
+      expect(servicio.getInscritosCurso).toHaveBeenCalledTimes(1);
+      const consulta = servicio.getInscritosCurso.calls.mostRecent().args[0];
+      expect(consulta.categoria).toBe('Recreativo');
+      expect(consulta.curso).toBe('Baloncesto masculino');
+      expect(document.querySelector('mat-dialog-container [role="dialog"], mat-dialog-container')!.getAttribute('role')).toBe('dialog');
+    });
+
+    it('usa el mes del reporte YA aplicado, no el del formulario sin aplicar', () => {
+      crear();
+      const aplicado = component.aplicados.mes;
+      const otro = Array.from(q<HTMLSelectElement>('#f-mes').options).map(o => o.value).find(v => v !== aplicado)!;
+      poner('f-mes', otro);                                              // sin pulsar "Aplicar"
+      (qa('app-detalle-por-deporte .vista-tabla .ver-estudiantes')[0] as HTMLButtonElement).click();
+      detectar();
+      TestBed.inject(ApplicationRef).tick();      // el panel vive fuera del componente: se dibuja con el ciclo de la aplicación
+      const [anio, mes] = aplicado.split('-').map(Number);
+      expect(servicio.getInscritosCurso.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({ anio, mes }));
+    });
+
+    it('también se abre desde la tarjeta de celular', () => {
+      crear();
+      (qa('app-detalle-por-deporte .vista-tarjetas .ver-estudiantes')[1] as HTMLButtonElement).click();
+      detectar();
+      TestBed.inject(ApplicationRef).tick();      // el panel vive fuera del componente: se dibuja con el ciclo de la aplicación
+      expect(servicio.getInscritosCurso.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({ categoria: 'Semillero', curso: 'Atletismo semillero' }));
+    });
+  });
+
+  describe('errores 422', () => {
       it('un 422 al pedir el reporte avisa con un mensaje claro, ofrece limpiar y no deja la pantalla rota', () => {
         crear();
         servicio.getMensual.and.returnValue(throwError(() => ({ status: 422 })));

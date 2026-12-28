@@ -58,6 +58,7 @@
                   <span class="etiqueta">{{ c.categoria }}</span>
                   <span class="etiqueta">{{ nombrePublico(c.publico) }}</span>
                 </span>
+                <button type="button" class="ver-estudiantes" [attr.aria-label]="'Ver estudiantes de ' + c.curso" (click)="verEstudiantes.emit({ categoria: c.categoria, curso: c.curso })"><mat-icon aria-hidden="true">groups</mat-icon> Ver estudiantes</button>
               </th>
               <td class="num total">{{ numero(c.inscritos.total) }}</td>
               <td class="num sexo">{{ numero(c.inscritos.hombres) }}</td>
@@ -113,6 +114,7 @@
                 <span class="etiqueta">{{ c.categoria }}</span>
                 <span class="etiqueta">{{ nombrePublico(c.publico) }}</span>
               </span>
+              <button type="button" class="ver-estudiantes" [attr.aria-label]="'Ver estudiantes de ' + c.curso" (click)="verEstudiantes.emit({ categoria: c.categoria, curso: c.curso })"><mat-icon aria-hidden="true">groups</mat-icon> Ver estudiantes</button>
               <div class="bloques">
                 <div class="bloque">
                   <span class="titulo-bloque">Inscritos</span>

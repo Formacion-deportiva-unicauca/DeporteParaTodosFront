@@ -2,6 +2,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
+import { ConsultaListado, ListadoInscritosDTO } from '../Models/DTOs/listado-inscritos-dto';
 import { ConsultaOpciones, FiltrosReporte, OpcionesReporteDTO, ReporteMensualDTO } from '../Models/DTOs/reporte-mensual-dto';
 
 /** Reporte mensual de estadísticas (solo Coordinador: el backend responde 403 a cualquier otro rol). */
@@ -35,5 +36,13 @@ export class ReporteMensualService {
     if (consulta.disciplina) params = params.set('disciplina', consulta.disciplina);
     if (consulta.categoria) params = params.set('categoria', consulta.categoria);
     return this.http.get<OpcionesReporteDTO>(`${this.apiUrl}/reportes/mensual/opciones`, { params });
+  }
+
+  /** Listado de inscritos de un curso (o de uno de sus grupos) en el mes aplicado: categoria+curso y grpAnio+grpIterable siempre en pareja. */
+  getInscritosCurso(consulta: ConsultaListado): Observable<ListadoInscritosDTO> {
+    let params = new HttpParams().set('categoria', consulta.categoria).set('curso', consulta.curso)
+      .set('anio', consulta.anio).set('mes', consulta.mes);
+    if (consulta.grupo) params = params.set('grpAnio', consulta.grupo.grpAnio).set('grpIterable', consulta.grupo.grpIterable);
+    return this.http.get<ListadoInscritosDTO>(`${this.apiUrl}/reportes/mensual/cursos/inscritos`, { params });
   }
 }

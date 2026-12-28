@@ -1,7 +1,7 @@
-import { Component, ElementRef, HostListener, Input, OnChanges } from '@angular/core';
+import { Component, ElementRef, EventEmitter, HostListener, Input, OnChanges, Output } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { MatIconModule } from '@angular/material/icon';
-import { DetalleDeporteDTO, TotalGeneralDTO } from 'src/app/Models/DTOs/reporte-mensual-dto';
+import { CursoSeleccionado, DetalleDeporteDTO, TotalGeneralDTO } from 'src/app/Models/DTOs/reporte-mensual-dto';
 import { NotasDetalle, TEXTO_VACIO_DETALLE, notasDelDetalle, textoCursos } from 'src/app/shared/reporte-detalle.util';
 import { formatoNumero, nombrePublico } from 'src/app/shared/reporte-mensual.util';
 
@@ -21,6 +21,8 @@ let siguienteId = 0;
 export class DetallePorDeporteComponent implements OnChanges {
   @Input() detalle: DetalleDeporteDTO[] = [];
   @Input() total: TotalGeneralDTO | null = null;
+  /** "Ver estudiantes" de un curso (siempre el par categoría + curso); quien lo escucha abre el panel. */
+  @Output() verEstudiantes = new EventEmitter<CursoSeleccionado>();
 
   readonly prefijo = `detalle-${++siguienteId}`;
   readonly textoVacio = TEXTO_VACIO_DETALLE;
