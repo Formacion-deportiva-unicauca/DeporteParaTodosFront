@@ -1,0 +1,22 @@
+:host { display: block; min-width: 0; }
+.selector { position: relative; display: flex; flex-direction: column; gap: 0.25rem; min-width: 0; }
+.etiqueta-campo { font-size: var(--texto-caption); font-weight: 600; color: var(--color-primario); }
+.disparador { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; width: 100%; min-height: 52px; padding: 0 0.5rem 0 0.75rem;
+  border: 1px solid #9a9aa6; border-radius: var(--radio-campo); background: #fff; font: inherit; text-align: left; color: var(--color-neutro-texto); cursor: pointer; }
+.disparador:disabled { background: #e9e9ee; cursor: not-allowed; }
+.valor { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.valor-detalle { font-size: var(--texto-caption); color: #5b6070; }
+.disparador:focus-visible, .buscador:focus-visible, .opcion:focus-visible { outline: 3px solid var(--color-terciario); outline-offset: 2px; }
+
+.panel { position: absolute; top: calc(100% + 4px); left: 0; z-index: 20; width: 100%; min-width: 260px; max-height: 360px; display: flex; flex-direction: column;
+  border: 1px solid #c9c9d1; border-radius: var(--radio-pequeno); background: #fff; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18); }
+.buscador { margin: 0.5rem; min-height: 44px; padding: 0 0.75rem; border: 1px solid #9a9aa6; border-radius: var(--radio-campo); font: inherit; }
+.lista { overflow-y: auto; padding-bottom: 0.5rem; }
+.encabezado-grupo { padding: 0.5rem 0.75rem 0.25rem; font-family: var(--fuente-titulos); font-size: var(--texto-caption); font-weight: 700; text-transform: uppercase;
+  letter-spacing: 0.04em; color: var(--color-primario); }
+.opcion { display: flex; flex-direction: column; align-items: flex-start; width: 100%; min-height: 44px; padding: 0.4rem 0.75rem 0.4rem 1.25rem; border: 0; background: transparent;
+  font: inherit; text-align: left; color: var(--color-neutro-texto); cursor: pointer; }
+.opcion:hover { background: #eef1fa; }
+.opcion.elegida { background: #e1e7f7; font-weight: 600; }
+.meta { font-size: 0.75rem; color: #5b6070; }
+.sin-resultados { margin: 0; padding: 0.5rem 0.75rem 0.75rem; font-size: var(--texto-caption); color: var(--color-neutro-texto); }

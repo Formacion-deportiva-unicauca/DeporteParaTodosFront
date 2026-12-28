@@ -7,7 +7,43 @@ export interface ReporteMensualDTO {
   totales: TotalesReporteDTO | null;
   porVinculo: PorVinculoDTO[];
   calidad: CalidadReporteDTO | null;
+  /** Una entrada por deporte, con sus cursos y su subtotal; llega ordenada. */
+  detallePorDeporte: DetalleDeporteDTO[];
+  totalGeneral: TotalGeneralDTO | null;
 }
+
+/** Hombres + mujeres + sinDato (sexo no registrado) = total. */
+export interface ConteoGeneroDTO {
+  hombres: number;
+  mujeres: number;
+  sinDato: number;
+  total: number;
+}
+
+/** Un curso se identifica por el par categoría + curso: el nombre solo se puede repetir entre categorías. */
+export interface FilaCursoDTO {
+  categoria: string;
+  curso: string;
+  publico: string | null;
+  inscritos: ConteoGeneroDTO;
+  atenciones: ConteoGeneroDTO;
+}
+
+/** Las personas distintas no se suman entre cursos: vienen de una consulta aparte. */
+export interface SubtotalDeporteDTO {
+  inscritos: ConteoGeneroDTO;
+  atenciones: ConteoGeneroDTO;
+  personasDistintasInscritas: number;
+  personasDistintasAtendidas: number;
+}
+
+export interface DetalleDeporteDTO {
+  deporte: string;
+  cursos: FilaCursoDTO[];
+  subtotal: SubtotalDeporteDTO;
+}
+
+export type TotalGeneralDTO = SubtotalDeporteDTO;
 
 export interface FiltrosAplicadosDTO {
   disciplina: string | null;
@@ -65,6 +101,29 @@ export interface OpcionesReporteDTO {
   publicos: string[];
   vinculos: string[];
   facultades: string[];
+  /** Cursos con actividad en el mes consultado, ordenados por deporte y nombre. */
+  cursos: CursoOpcionDTO[];
+}
+
+export interface CursoOpcionDTO {
+  categoria: string;
+  curso: string;
+  deporte: string;
+  publico: string | null;
+}
+
+/** Qué se pregunta a /reportes/mensual/opciones para acotar la lista de cursos (todo opcional). */
+export interface ConsultaOpciones {
+  anio?: number;
+  mes?: number;
+  disciplina?: string;
+  categoria?: string;
+}
+
+/** Un curso elegido en el filtro: siempre el par, nunca solo el nombre. */
+export interface CursoSeleccionado {
+  categoria: string;
+  curso: string;
 }
 
 /** Filtros del formulario (vacíos = sin filtro). */
@@ -79,4 +138,8 @@ export interface FiltrosReporte {
   agruparFuncionarios: boolean;
   genero: string;
   facultad: string;
+  /** Curso puntual (categoría + curso) o null = todos los cursos. */
+  curso: CursoSeleccionado | null;
+  /** Nombre del programa académico ('' = todos); solo tiene sentido con una facultad elegida. */
+  programa: string;
 }

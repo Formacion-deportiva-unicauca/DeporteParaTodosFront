@@ -20,6 +20,7 @@ const reporte = (cursos: string[], extra: Partial<ReporteMensualDTO> = {}): Repo
     personasDistintasInscritas: 16, personasDistintasAtendidas: 15 },
   porVinculo: ['Estudiante', 'Docente', 'Administrativo', 'Contratista'].map((vinculo, i) => ({ vinculo, inscritos: i + 1, atenciones: 24 - i * 7 })),
   calidad: { clasesSinConfirmar: 0, atencionesSinInscripcion: 0 },
+  detallePorDeporte: [], totalGeneral: null,
   ...extra,
 });
 

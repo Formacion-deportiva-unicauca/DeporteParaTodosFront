@@ -1,0 +1,27 @@
+<div class="selector" (keydown.escape)="cerrar(true)" (keydown)="alPulsarTecla($event)">
+  <label class="etiqueta-campo" [attr.for]="id + '-boton'">{{ etiqueta }}</label>
+  <button type="button" #disparador [id]="id + '-boton'" class="disparador" aria-haspopup="listbox" [disabled]="deshabilitado" [attr.title]="valor ? textoValor + ' · ' + detalleValor : null"
+          [attr.aria-expanded]="abierto" [attr.aria-controls]="abierto ? id + '-panel' : null" (click)="alternar()">
+    <span class="valor">{{ textoValor }}<span class="valor-detalle" *ngIf="detalleValor"> · {{ detalleValor }}</span></span>
+    <mat-icon aria-hidden="true">{{ abierto ? 'arrow_drop_up' : 'arrow_drop_down' }}</mat-icon>
+  </button>
+
+  <div class="panel" [id]="id + '-panel'" *ngIf="abierto">
+    <input #buscador type="search" class="buscador" placeholder="Buscar curso por nombre" aria-label="Buscar curso por nombre"
+           autocomplete="off" [value]="busqueda" (input)="buscar($any($event.target).value)" />
+    <div class="lista" role="listbox" [attr.aria-label]="etiqueta">
+      <button type="button" role="option" class="opcion" [class.elegida]="!valor" [attr.aria-selected]="!valor" (click)="elegir(null)">
+        <span class="nombre">Todos los cursos</span>
+      </button>
+      <div role="group" *ngFor="let g of grupos; let i = index" [attr.aria-labelledby]="id + '-g' + i">
+        <div class="encabezado-grupo" [id]="id + '-g' + i">{{ g.deporte }}</div>
+        <button type="button" role="option" class="opcion" *ngFor="let c of g.cursos" [class.elegida]="esElegido(c)"
+                [attr.aria-selected]="esElegido(c)" (click)="elegir(c)">
+          <span class="nombre">{{ c.curso }}</span>
+          <span class="meta">{{ c.categoria }} · {{ nombrePublico(c.publico) }}</span>
+        </button>
+      </div>
+    </div>
+    <p class="sin-resultados" *ngIf="busqueda && !grupos.length">Ningún curso coincide con la búsqueda.</p>
+  </div>
+</div>

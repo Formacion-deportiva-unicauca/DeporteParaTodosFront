@@ -18,6 +18,7 @@ const reporte = (extra: Partial<ReporteMensualDTO> = {}): ReporteMensualDTO => (
     personasDistintasInscritas: 28, personasDistintasAtendidas: 25 },
   porVinculo: [{ vinculo: 'Estudiante', inscritos: 20, atenciones: 80 }, { vinculo: 'Docente', inscritos: 10, atenciones: 30 }],
   calidad: { clasesSinConfirmar: 2, atencionesSinInscripcion: 1 },
+  detallePorDeporte: [], totalGeneral: null,
   ...extra,
 });
 
@@ -59,7 +60,7 @@ describe('reporte-mensual.util', () => {
     it('el selector empieza en el primer mes con datos y llega hasta el mes actual, del más reciente al más antiguo', () => {
       expect(mesesDisponibles('2026-09', '2026-11').map(m => m.valor)).toEqual(['2026-11', '2026-10', '2026-09']);
       expect(mesesDisponibles('2025-11', '2026-02').map(m => m.valor)).toEqual(['2026-02', '2026-01', '2025-12', '2025-11']);
-      expect(mesesDisponibles('2026-09', '2026-11')[2].etiqueta).toBe('Septiembre de 2026');
+      expect(mesesDisponibles('2026-09', '2026-11')[2].etiqueta).toBe('Sep. 2026');   // año completo, corto para que quepa en el selector
     });
     it('sin datos (o con un primer mes futuro) solo ofrece el mes actual', () => {
       expect(mesesDisponibles(null, '2026-11').map(m => m.valor)).toEqual(['2026-11']);
@@ -100,6 +101,16 @@ describe('reporte-mensual.util', () => {
       expect(porDefecto.publico).toBe('');
       expect(hayFiltros(porDefecto)).toBeFalse();
       expect(filtrosEnTexto(porDefecto)).toEqual([{ nombre: 'Mes', valor: 'Octubre de 2026' }]);
+    });
+
+    it('curso y programa entran en las etiquetas, en los filtros activos y en el contador de "Más filtros"', () => {
+      const f: FiltrosReporte = { ...filtrosVacios('2026-10'), curso: { categoria: 'Recreativo', curso: 'Ajedrez funcionarios' }, facultad: 'Ingeniería', programa: 'Programa ficticio' };
+      expect(filtrosEnTexto(f)).toEqual([
+        { nombre: 'Mes', valor: 'Octubre de 2026' }, { nombre: 'Curso', valor: 'Ajedrez funcionarios (Recreativo)' },
+        { nombre: 'Facultad', valor: 'Ingeniería' }, { nombre: 'Programa', valor: 'Programa ficticio' }]);
+      expect(hayFiltros(f)).toBeTrue();
+      expect(filtrosAvanzadosActivos(f)).toBe(3);
+      expect(hayFiltros({ ...filtrosVacios('2026-10'), curso: { categoria: 'A', curso: 'B' } })).toBeTrue();
     });
 
     it('la categoría y el deporte llevan sus nombres nuevos', () => {

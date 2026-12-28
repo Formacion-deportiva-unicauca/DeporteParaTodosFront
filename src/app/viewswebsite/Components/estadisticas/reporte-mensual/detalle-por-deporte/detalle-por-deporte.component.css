@@ -1,0 +1,71 @@
+:host { display: block; }
+.detalle { position: relative; padding: 1rem 1.25rem 1.25rem; border-radius: var(--radio-tarjeta); background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12); }
+.solo-lectores { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.cabecera { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 0.5rem 1rem; margin-bottom: 0.75rem; }
+.titulo { margin: 0; font-family: var(--fuente-titulos); font-size: var(--texto-h6); font-weight: 700; color: var(--color-primario); }
+.subtitulo { margin: 0.25rem 0 0; font-size: var(--texto-cuerpo-3); color: var(--color-neutro-texto); }
+.enlace { min-height: 44px; padding: 0 0.5rem; border: 0; background: transparent; font-family: var(--fuente-titulos); font-weight: 600; color: var(--color-terciario); text-decoration: underline; cursor: pointer; }
+.vacio { margin: 1rem 0; padding: 1.5rem 1rem; text-align: center; color: var(--color-neutro-texto); }
+.nota { margin: 0.5rem 0 0; font-size: var(--texto-caption); color: var(--color-neutro-texto); }
+
+button:focus-visible, .vista-tabla:focus-visible { outline: 3px solid var(--color-terciario); outline-offset: 2px; }
+
+/* Tabla */
+.vista-tabla { overflow-x: auto; }
+.tabla { width: 100%; min-width: 600px; border-collapse: collapse; }
+.tabla th, .tabla td { padding: 0.6rem 0.6rem; border-bottom: 1px solid #e3e6ef; text-align: left; color: #5b6070; }
+.tabla thead th { background: #f8f9fc; color: #000066; font-family: var(--fuente-titulos); font-weight: 700; white-space: nowrap; }
+.tabla thead tr:first-child th { border-bottom: 1px solid #dde1ee; }
+.tabla thead tr.fila-subtitulos th { border-bottom: 2px solid #000066; }
+.tabla thead th.col-curso { border-bottom: 2px solid #000066; vertical-align: bottom; }
+.tabla th.grupo { text-align: center; }
+.tabla .num { text-align: right; font-variant-numeric: tabular-nums; }
+.tabla .total { font-weight: 700; color: #000066; }
+.tabla thead .total { font-weight: 700; }
+.tabla .sexo { color: #5b6070; }
+
+/* Línea vertical entre Inscritos y Atenciones, de arriba abajo, y un tinte leve en Atenciones */
+.tabla .inicio-atenciones { border-left: 2px solid #b8c0d9; }
+.tabla .col-atenciones { background-image: linear-gradient(rgba(0, 0, 102, 0.035), rgba(0, 0, 102, 0.035)); }
+
+.tabla .fila-deporte th, .tabla .fila-deporte td { background-color: #eaeef7; }
+.tabla .fila-total th, .tabla .fila-total td { border-top: 2px solid #000066; border-bottom: 0; background-color: #ebeffc; color: #000066; font-weight: 700; }
+.tabla .fila-total .sexo { color: #000066; }
+
+.boton-deporte { display: flex; align-items: center; gap: 0.35rem; width: 100%; min-height: 44px; padding: 0; border: 0; background: transparent; font: inherit; text-align: left; cursor: pointer; }
+.nombre-deporte { font-family: var(--fuente-titulos); font-size: 1rem; font-weight: 700; color: #000066; }
+.n-cursos { margin-left: 0.35rem; font-size: var(--texto-caption); font-weight: 400; color: #5b6070; }
+.celda-curso { padding-left: 2.25rem !important; font-weight: 400; }
+.nombre-curso { display: block; font-weight: 700; color: #000066; }
+.etiquetas { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.25rem; }
+.etiqueta { padding: 0.05rem 0.55rem; border-radius: var(--radio-total); background: #eef1fa; font-size: 0.75rem; line-height: 1.5; color: #3b4261; }
+
+/* Ayuda "?" */
+.ayuda-grupo { width: 24px; height: 24px; margin-left: 0.35rem; padding: 0; border: 1.5px solid #000066; border-radius: 50%; background: #fff; color: #000066;
+  font: 700 14px/1 var(--fuente-titulos); cursor: pointer; vertical-align: middle; }
+.ayuda-grupo:hover { background: #eef1fa; }
+.tooltip-ayuda { position: absolute; z-index: 5; width: min(280px, 100%); padding: 0.6rem 0.8rem; border-radius: var(--radio-pequeno); background: #000066; color: #fff;
+  font-size: var(--texto-caption); line-height: 1.4; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25); }
+
+/* Celular: tarjetas */
+.vista-tarjetas { display: none; }
+.deporte-movil { margin-bottom: 0.75rem; border: 1px solid #e3e6ef; border-radius: var(--radio-pequeno); overflow: hidden; }
+.deporte-movil > .boton-deporte { padding: 0 0.75rem; background: #eaeef7; }
+.lista-cursos { margin: 0; padding: 0; list-style: none; }
+.tarjeta-curso { padding: 0.75rem; border-top: 1px solid #e3e6ef; }
+.bloques { display: grid; grid-template-columns: 1fr 1fr; margin-top: 0.5rem; }
+.bloque { display: flex; flex-direction: column; gap: 0.1rem; padding: 0.25rem 0.75rem; }
+.bloque.col-atenciones { border-left: 2px solid #b8c0d9; background-image: linear-gradient(rgba(0, 0, 102, 0.035), rgba(0, 0, 102, 0.035)); }
+.bloques.subtotal { margin: 0; padding: 0.5rem 0; background: #eaeef7; }
+.titulo-bloque { font-size: var(--texto-caption); font-weight: 600; color: #000066; }
+.cifra-total { font-family: var(--fuente-titulos); font-size: 1.25rem; font-weight: 700; color: #000066; }
+.cifra-sexo { font-size: var(--texto-caption); color: #5b6070; }
+.total-movil { padding: 0.75rem 0; border-top: 2px solid #000066; background: #ebeffc; }
+.total-movil > .nombre-deporte { display: block; padding: 0 0.75rem; }
+
+@media (max-width: 767.98px) {
+  .detalle { padding: 0.75rem; }
+  .vista-tabla { display: none; }
+  .vista-tarjetas { display: block; }
+}
