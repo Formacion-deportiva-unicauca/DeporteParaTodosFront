@@ -782,7 +782,7 @@ describe('ReporteMensualComponent', () => {
   it('la tabla de detalle tiene encabezados con alcance y el color no es lo único que distingue a hombres y mujeres', () => {
     crear();
     expect(qa('app-detalle-por-deporte thead th').every(th => th.hasAttribute('scope'))).toBeTrue();
-    expect(qa('app-detalle-por-deporte tbody th[scope=row]').length).toBe(8);   // 4 deportes + 4 cursos
+    expect(qa('app-detalle-por-deporte tbody th[scope=row]').length).toBe(4);   // 4 deportes con un solo curso: una fila cada uno
     expect(texto()).toContain('Hombres');
     expect(texto()).toContain('Mujeres');
   });
