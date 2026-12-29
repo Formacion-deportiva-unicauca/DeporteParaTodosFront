@@ -32,12 +32,16 @@ export async function generarExcel(c: ContenidoListado): Promise<Blob> {
   return escribirExcel(filasDeExcel(c) as never, { columns: [{ width: 34 }, { width: 22 }, { width: 38 }, { width: 22 }, { width: 12 }] }).toBlob();
 }
 
-export async function descargarExcel(c: ContenidoListado): Promise<void> {
-  const blob = await generarExcel(c);
+/** Descarga un archivo generado en memoria (el navegador lo guarda con el nombre dado). */
+export function descargarArchivo(blob: Blob, nombre: string): void {
   const url = URL.createObjectURL(blob);
   const enlace = document.createElement('a');
   enlace.href = url;
-  enlace.download = c.archivoExcel;
+  enlace.download = nombre;
   enlace.click();
   setTimeout(() => URL.revokeObjectURL(url));
+}
+
+export async function descargarExcel(c: ContenidoListado): Promise<void> {
+  descargarArchivo(await generarExcel(c), c.archivoExcel);
 }

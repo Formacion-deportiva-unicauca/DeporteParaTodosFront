@@ -27,6 +27,7 @@ import { COLOR_GENERO, colorDeVinculo } from 'src/app/shared/reporte-mensual-col
 import { AuthService } from 'src/app/services/auth.service';
 import { CONFIG_VENTANA_LISTADO, ListadoInscritosComponent } from './listado-inscritos/listado-inscritos.component';
 import { DetallePorDeporteComponent } from './detalle-por-deporte/detalle-por-deporte.component';
+import { ResumenInstructorComponent } from './resumen-instructor/resumen-instructor.component';
 import { SelectorCursoComponent } from './selector-curso/selector-curso.component';
 
 /**
@@ -37,7 +38,7 @@ import { SelectorCursoComponent } from './selector-curso/selector-curso.componen
   selector: 'app-reporte-mensual',
   standalone: true,
   imports: [CommonModule, ReactiveFormsModule, RouterLink, MatIconModule, NgxChartsModule, SidenavComponent, EsqueletoComponent,
-    DetallePorDeporteComponent, SelectorCursoComponent, MatDialogModule],
+    DetallePorDeporteComponent, ResumenInstructorComponent, SelectorCursoComponent, MatDialogModule],
   templateUrl: './reporte-mensual.component.html',
   styleUrls: ['./reporte-mensual.component.css'],
 })
@@ -61,6 +62,8 @@ export class ReporteMensualComponent implements OnInit, OnDestroy {
   reporte: ReporteMensualDTO | null = null;
   /** Los filtros con los que se pidió el reporte que se ve (el formulario puede ir por delante). */
   aplicados: FiltrosReporte = filtrosVacios('');
+  /** Filtros con los que se pide el resumen por instructor: un objeto nuevo en cada "Aplicar" (no cambia al agrupar funcionarios). */
+  filtrosResumen: FiltrosReporte | null = null;
   medida: Medida = 'atenciones';
   verTabla = false;
   exportando = false;
@@ -169,6 +172,7 @@ export class ReporteMensualComponent implements OnInit, OnDestroy {
   aplicar(): void {
     const f = this.filtrosDelFormulario();
     if (!f.mes) return;
+    this.filtrosResumen = { ...f, vinculos: [], agruparFuncionarios: false };
     this.pedir(f);
   }
 

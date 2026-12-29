@@ -3,6 +3,7 @@ import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { ConsultaListado, ListadoInscritosDTO } from '../Models/DTOs/listado-inscritos-dto';
+import { ResumenDeporteInstructorDTO } from '../Models/DTOs/resumen-deporte-instructor-dto';
 import { ConsultaOpciones, FiltrosReporte, OpcionesReporteDTO, ReporteMensualDTO } from '../Models/DTOs/reporte-mensual-dto';
 
 /** Reporte mensual de estadísticas (solo Coordinador: el backend responde 403 a cualquier otro rol). */
@@ -13,6 +14,18 @@ export class ReporteMensualService {
   constructor(private http: HttpClient) {}
 
   getMensual(filtros: FiltrosReporte): Observable<ReporteMensualDTO> {
+    let params = this.parametrosBase(filtros);
+    filtros.vinculos.forEach(v => (params = params.append('vinculo', v)));
+    if (filtros.agruparFuncionarios) params = params.set('agruparFuncionarios', true);
+    return this.http.get<ReporteMensualDTO>(`${this.apiUrl}/reportes/mensual`, { params });
+  }
+
+  /** Resumen por deporte e instructor con los mismos filtros del reporte (el endpoint no acepta vínculo ni agruparFuncionarios). */
+  getResumenDeporteInstructor(filtros: FiltrosReporte): Observable<ResumenDeporteInstructorDTO> {
+    return this.http.get<ResumenDeporteInstructorDTO>(`${this.apiUrl}/reportes/mensual/resumen-deporte-instructor`, { params: this.parametrosBase(filtros) });
+  }
+
+  private parametrosBase(filtros: FiltrosReporte): HttpParams {
     const [anio, mes] = filtros.mes.split('-').map(Number);
     let params = new HttpParams().set('anio', anio).set('mes', mes);
     if (filtros.disciplina) params = params.set('disciplina', filtros.disciplina);
@@ -23,9 +36,7 @@ export class ReporteMensualService {
     // categoria y curso siempre van juntos: el backend responde 422 si llega uno solo y el nombre se repite entre categorías.
     if (filtros.curso) params = params.set('categoria', filtros.curso.categoria).set('curso', filtros.curso.curso);
     if (filtros.programa) params = params.set('programa', filtros.programa);
-    filtros.vinculos.forEach(v => (params = params.append('vinculo', v)));
-    if (filtros.agruparFuncionarios) params = params.set('agruparFuncionarios', true);
-    return this.http.get<ReporteMensualDTO>(`${this.apiUrl}/reportes/mensual`, { params });
+    return params;
   }
 
   /** Los parámetros solo acotan la lista de cursos (mes por defecto: el actual); el resto de la respuesta no cambia. */
