@@ -100,6 +100,19 @@ describe('ReporteMensualService', () => {
     sin.flush({});
   });
 
+  it('resumen por deporte e instructor: mismos filtros del reporte, sin vinculo ni agruparFuncionarios', () => {
+    servicio.getResumenDeporteInstructor({ mes: '2026-11', disciplina: 'Baloncesto', modalidad: 'Recreativo', publico: 'MIXTO', vinculos: ['Docente'],
+      agruparFuncionarios: true, genero: 'F', facultad: 'Salud', curso: { categoria: 'Recreativo', curso: 'Baloncesto masculino' }, programa: 'Programa ficticio A' }).subscribe();
+    const req = http.expectOne(r => r.url === `${environment.apiUrl}/reportes/mensual/resumen-deporte-instructor`);
+    expect(req.request.method).toBe('GET');
+    expect(req.request.params.keys().sort()).toEqual(['anio', 'categoria', 'curso', 'disciplina', 'facultad', 'genero', 'mes', 'modalidad', 'programa', 'publico']);
+    expect(req.request.params.get('anio')).toBe('2026');
+    expect(req.request.params.get('mes')).toBe('11');
+    expect(req.request.params.get('categoria')).toBe('Recreativo');
+    expect(req.request.params.get('curso')).toBe('Baloncesto masculino');
+    req.flush({});
+  });
+
   it('pide las opciones de los filtros', () => {
     servicio.getOpciones().subscribe(o => expect(o.primerMes).toBe('2026-10'));
     const req = http.expectOne(`${environment.apiUrl}/reportes/mensual/opciones`);

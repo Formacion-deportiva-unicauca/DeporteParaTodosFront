@@ -42,6 +42,7 @@
   --color-deshabilitado-texto: #6b6b6b;
   --color-borde-suave: #e3e6ef; /* separadores de filas y bordes de tarjetas */
   --color-borde-control: #9a9aa6; /* borde de campos y selectores */
+  --color-linea-bloque: #b8c0d9; /* línea vertical que separa bloques de columnas en las tablas de reportes */
 
   /* ── Colores del Plan de Desarrollo Institucional (ilustraciones, calendarios, acentos) ── */
   --color-pdi-1: #ff6c08;

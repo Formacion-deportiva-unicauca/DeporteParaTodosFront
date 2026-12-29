@@ -291,6 +291,9 @@
         [vista]="vistaInscritos" (vistaChange)="cambiarVistaInscritos($event)"
         [agruparFuncionarios]="agruparFuncionarios" (agruparChange)="cambiarAgrupacion($event)"
         (verEstudiantes)="abrirListado($event)"></app-detalle-por-deporte>
+
+      <!-- Resumen por deporte e instructor -->
+      <app-resumen-instructor [filtros]="filtrosResumen"></app-resumen-instructor>
       <details class="como-se-calcula">
         <summary>¿Cómo se calcula?</summary>
         <p class="nota">{{ definiciones }}</p>

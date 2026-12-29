@@ -12,6 +12,7 @@ import { CatalogoService } from 'src/app/services/catalogo.service';
 import { ApplicationRef } from '@angular/core';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { LISTADO_FICTICIO } from 'src/app/testing/listado-inscritos.fixture';
+import { RESUMEN_FICTICIO } from 'src/app/testing/resumen-instructor.fixture';
 import { AuthService } from 'src/app/services/auth.service';
 import { COLOR_GENERO } from 'src/app/shared/reporte-mensual-colores';
 import { NotificacionService } from 'src/app/shared/notificacion/notificacion.service';
@@ -99,7 +100,8 @@ describe('ReporteMensualComponent', () => {
   beforeEach(async () => {
     catalogo = jasmine.createSpyObj('CatalogoService', ['getProgramas']);
     catalogo.getProgramas.and.returnValue(of(['Programa ficticio A', 'Programa ficticio B']));
-    servicio = jasmine.createSpyObj('ReporteMensualService', ['getMensual', 'getOpciones', 'getInscritosCurso']);
+    servicio = jasmine.createSpyObj('ReporteMensualService', ['getMensual', 'getOpciones', 'getInscritosCurso', 'getResumenDeporteInstructor']);
+    servicio.getResumenDeporteInstructor.and.returnValue(of(RESUMEN_FICTICIO));
     servicio.getInscritosCurso.and.returnValue(of(LISTADO_FICTICIO));
     servicio.getOpciones.and.returnValue(of(OPCIONES));
     servicio.getMensual.and.returnValue(of(reporte()));
@@ -824,6 +826,38 @@ describe('ReporteMensualComponent', () => {
     expect(q('.medida-vacia').textContent).toContain('No hay atenciones en este mes');
     expect(q('.medida-vacia').textContent).toContain('Cambie a Inscritos');
     expect(qa('.lienzo').length).toBe(0);
+  });
+
+  // ── Resumen por deporte e instructor ──────────────────────────────────────
+
+  describe('Resumen por deporte e instructor', () => {
+    it('va debajo de "Detalle por curso"', () => {
+      crear();
+      const detalle = q('app-detalle-por-deporte');
+      const resumen = q('app-resumen-instructor');
+      expect(resumen).not.toBeNull();
+      expect(detalle.compareDocumentPosition(resumen) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it('se pide con los filtros YA aplicados (no con los del formulario sin aplicar) y otra vez al aplicar', () => {
+      crear();
+      expect(servicio.getResumenDeporteInstructor).toHaveBeenCalledTimes(1);
+      const inicial = servicio.getResumenDeporteInstructor.calls.mostRecent().args[0];
+      expect(inicial.mes).toBe(component.aplicados.mes);
+      poner('f-deporte', 'Voleibol');                                      // sin pulsar "Aplicar"
+      expect(servicio.getResumenDeporteInstructor).toHaveBeenCalledTimes(1);
+      aplicar();
+      expect(servicio.getResumenDeporteInstructor).toHaveBeenCalledTimes(2);
+      expect(servicio.getResumenDeporteInstructor.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({ disciplina: 'Voleibol', vinculos: [], agruparFuncionarios: false }));
+    });
+
+    it('agrupar funcionarios en "Detalle por curso" no vuelve a pedir el resumen', () => {
+      crear();
+      component.cambiarAgrupacion(true);
+      detectar();
+      expect(servicio.getMensual).toHaveBeenCalledTimes(2);
+      expect(servicio.getResumenDeporteInstructor).toHaveBeenCalledTimes(1);
+    });
   });
 
   // ── Exportación ───────────────────────────────────────────────────────────
