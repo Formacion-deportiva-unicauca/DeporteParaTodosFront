@@ -1,4 +1,5 @@
 import { TestBed, ComponentFixture } from '@angular/core/testing';
+import { Router } from '@angular/router';
 import { RouterTestingModule } from '@angular/router/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { HttpClientTestingModule } from '@angular/common/http/testing';
@@ -107,7 +108,7 @@ describe('ReporteMensualComponent', () => {
     servicio.getMensual.and.returnValue(of(reporte()));
     perfil$ = new BehaviorSubject<string>('');
     await TestBed.configureTestingModule({
-      imports: [ReporteMensualComponent, RouterTestingModule, NoopAnimationsModule, HttpClientTestingModule, MatDialogModule],
+      imports: [ReporteMensualComponent, RouterTestingModule.withRoutes([{ path: 'reportes/mensual', component: ReporteMensualComponent, children: [{ path: 'instructores', children: [] }] }]), NoopAnimationsModule, HttpClientTestingModule, MatDialogModule],
       providers: [
         { provide: ReporteMensualService, useValue: servicio },
         { provide: PerfilService, useValue: { perfil$: perfil$.asObservable() } },
@@ -792,7 +793,7 @@ describe('ReporteMensualComponent', () => {
   it('pestañas: "Reporte mensual" activa y enlace a "Clases y horas"', () => {
     crear();
     const pestanas = qa('.pestana');
-    expect(pestanas.length).toBe(2);
+    expect(pestanas.length).toBe(3);
     expect(pestanas[0].classList).toContain('activa');
     expect(pestanas[0].getAttribute('aria-current')).toBe('page');
     expect(pestanas[1].getAttribute('href')).toBe('/reportes/clases');
@@ -830,31 +831,95 @@ describe('ReporteMensualComponent', () => {
 
   // ── Resumen por deporte e instructor ──────────────────────────────────────
 
-  describe('Resumen por deporte e instructor', () => {
-    it('va debajo de "Detalle por curso"', () => {
+  describe('pestaña "Por deporte e instructor"', () => {
+    const abrirPestana = async (): Promise<void> => {
+      await TestBed.inject(Router).navigateByUrl('/reportes/mensual/instructores');
+      detectar();
+    };
+    const volverAGeneral = async (): Promise<void> => {
+      await TestBed.inject(Router).navigateByUrl('/reportes/mensual');
+      detectar();
+    };
+    const pestanas = (): HTMLAnchorElement[] => qa('nav.pestanas a.pestana') as HTMLAnchorElement[];
+
+    it('la barra tiene Reporte mensual, Clases y horas y Por deporte e instructor (en ese orden), con la activa marcada', async () => {
       crear();
-      const detalle = q('app-detalle-por-deporte');
-      const resumen = q('app-resumen-instructor');
-      expect(resumen).not.toBeNull();
-      expect(detalle.compareDocumentPosition(resumen) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(pestanas().map(a => a.textContent!.trim())).toEqual(['Reporte mensual', 'Clases y horas', 'Por deporte e instructor']);
+      expect(pestanas().map(a => a.getAttribute('aria-current'))).toEqual(['page', null, null]);
+      expect(q('nav.pestanas').getAttribute('aria-label')).toBe('Tipo de reporte');
+      await abrirPestana();
+      expect(pestanas().map(a => a.getAttribute('aria-current'))).toEqual([null, null, 'page']);
+      expect(pestanas()[2].getAttribute('href')).toBe('/reportes/mensual/instructores');
     });
 
-    it('se pide con los filtros YA aplicados (no con los del formulario sin aplicar) y otra vez al aplicar', () => {
+    it('las pestañas son enlaces con teclado nativo y sin tabindex negativo', () => {
       crear();
+      pestanas().forEach(a => { expect(a.tabIndex).toBeGreaterThanOrEqual(0); expect(a.getAttribute('href')).toBeTruthy(); });
+    });
+
+    it('el resumen NO se pide ni se dibuja mientras no se abre la pestaña', () => {
+      crear();
+      expect(servicio.getResumenDeporteInstructor).not.toHaveBeenCalled();
+      expect(q('app-resumen-instructor')).toBeNull();
+    });
+
+    it('al abrir la pestaña se pide una sola vez, con los filtros aplicados, y se ve el resumen sin el reporte general', async () => {
+      crear();
+      await abrirPestana();
       expect(servicio.getResumenDeporteInstructor).toHaveBeenCalledTimes(1);
-      const inicial = servicio.getResumenDeporteInstructor.calls.mostRecent().args[0];
-      expect(inicial.mes).toBe(component.aplicados.mes);
-      poner('f-deporte', 'Voleibol');                                      // sin pulsar "Aplicar"
+      expect(servicio.getResumenDeporteInstructor.calls.mostRecent().args[0].mes).toBe(component.aplicados.mes);
+      expect(q('.panel-instructores').hidden).toBeFalse();
+      expect(q('app-detalle-por-deporte')).toBeNull();
+      expect(q('form.filtros')).not.toBeNull();                              // los filtros siguen siendo comunes
+    });
+
+    it('al volver a la pestaña con los mismos filtros no se vuelve a pedir', async () => {
+      crear();
+      await abrirPestana();
+      await volverAGeneral();
+      expect(q('.panel-instructores').hidden).toBeTrue();
+      expect(q('app-detalle-por-deporte')).not.toBeNull();
+      await abrirPestana();
       expect(servicio.getResumenDeporteInstructor).toHaveBeenCalledTimes(1);
+    });
+
+    it('"Aplicar" con los mismos filtros, estando en la pestaña, tampoco repite el pedido', async () => {
+      crear();
+      await abrirPestana();
+      aplicar();
+      expect(servicio.getMensual).toHaveBeenCalledTimes(2);
+      expect(servicio.getResumenDeporteInstructor).toHaveBeenCalledTimes(1);
+    });
+
+    it('si los filtros cambian en la pestaña, se pide de nuevo con los nuevos', async () => {
+      crear();
+      await abrirPestana();
+      poner('f-deporte', 'Voleibol');
+      expect(servicio.getResumenDeporteInstructor).toHaveBeenCalledTimes(1);   // sin pulsar "Aplicar" no cambia nada
       aplicar();
       expect(servicio.getResumenDeporteInstructor).toHaveBeenCalledTimes(2);
       expect(servicio.getResumenDeporteInstructor.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({ disciplina: 'Voleibol', vinculos: [], agruparFuncionarios: false }));
     });
 
-    it('agrupar funcionarios en "Detalle por curso" no vuelve a pedir el resumen', () => {
+    it('si los filtros cambian con la pestaña cerrada, no se pide hasta abrirla (y entonces, una vez)', async () => {
       crear();
+      await abrirPestana();
+      await volverAGeneral();
+      poner('f-deporte', 'Voleibol');
+      aplicar();
+      expect(servicio.getResumenDeporteInstructor).toHaveBeenCalledTimes(1);
+      await abrirPestana();
+      expect(servicio.getResumenDeporteInstructor).toHaveBeenCalledTimes(2);
+      expect(servicio.getResumenDeporteInstructor.calls.mostRecent().args[0].disciplina).toBe('Voleibol');
+    });
+
+    it('agrupar funcionarios en "Detalle por curso" no vuelve a pedir el resumen', async () => {
+      crear();
+      await abrirPestana();
+      await volverAGeneral();
       component.cambiarAgrupacion(true);
       detectar();
+      await abrirPestana();
       expect(servicio.getMensual).toHaveBeenCalledTimes(2);
       expect(servicio.getResumenDeporteInstructor).toHaveBeenCalledTimes(1);
     });

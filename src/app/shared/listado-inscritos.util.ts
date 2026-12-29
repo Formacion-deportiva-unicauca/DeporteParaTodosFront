@@ -67,6 +67,8 @@ export interface ContenidoListado {
   mes: string;
   generado: string;
   resumen: string;
+  /** Las cifras del resumen (el Excel las muestra en un recuadro). */
+  cifras: ResumenListadoDTO;
   /** Texto buscado (ya sin espacios sobrantes) o null si no hay búsqueda. */
   busqueda: string | null;
   cabecera: string[];
@@ -96,6 +98,7 @@ export function contenidoListado(respuesta: ListadoInscritosDTO, visibles: Perso
     mes: etiquetaMes(estado.mes),
     generado: estado.generado,
     resumen: textoResumen(respuesta.resumen),
+    cifras: respuesta.resumen,
     busqueda: busqueda || null,
     cabecera: CABECERA_LISTADO,
     filas: visibles.map(p => [nombreDePersona(p.nombreCompleto), p.vinculo, programaDe(p), p.grupo ?? '—', String(p.atenciones)]),

@@ -9,8 +9,9 @@
     <h1 class="titulo-pagina">Reportes</h1>
 
     <nav class="pestanas" aria-label="Tipo de reporte">
-      <a class="pestana activa" routerLink="/reportes/mensual" aria-current="page">Reporte mensual</a>
+      <a class="pestana" [class.activa]="pestana === 'general'" routerLink="/reportes/mensual" [attr.aria-current]="pestana === 'general' ? 'page' : null">Reporte mensual</a>
       <a class="pestana" routerLink="/reportes/clases">Clases y horas</a>
+      <a class="pestana" [class.activa]="pestana === 'instructores'" routerLink="/reportes/mensual/instructores" [attr.aria-current]="pestana === 'instructores' ? 'page' : null">Por deporte e instructor</a>
     </nav>
 
     <!-- Filtros: se aplican con el botón; los gráficos y la tabla se actualizan al aplicar -->
@@ -150,6 +151,8 @@
         <mat-icon aria-hidden="true" fontSet="material-icons-outlined">info</mat-icon>
         <p>{{ avisoFacultad }}</p>
       </div>
+
+      <ng-container *ngIf="pestana === 'general'">
 
       <!-- Tarjetas -->
       <dl class="cifras" aria-label="Resumen del mes">
@@ -292,13 +295,17 @@
         [agruparFuncionarios]="agruparFuncionarios" (agruparChange)="cambiarAgrupacion($event)"
         (verEstudiantes)="abrirListado($event)"></app-detalle-por-deporte>
 
-      <!-- Resumen por deporte e instructor -->
-      <app-resumen-instructor [filtros]="filtrosResumen"></app-resumen-instructor>
       <details class="como-se-calcula">
         <summary>¿Cómo se calcula?</summary>
         <p class="nota">{{ definiciones }}</p>
       </details>
+      </ng-container>
     </ng-container>
+
+    <!-- Pestaña "Por deporte e instructor": se crea al abrirla por primera vez y solo pide datos mientras está abierta -->
+    <div class="panel-instructores" *ngIf="resumenActivado" [hidden]="pestana !== 'instructores' || estado !== 'listo'">
+      <app-resumen-instructor [filtros]="filtrosResumen" [activo]="pestana === 'instructores'"></app-resumen-instructor>
+    </div>
   </div>
 
   <ng-template #sinAcceso>

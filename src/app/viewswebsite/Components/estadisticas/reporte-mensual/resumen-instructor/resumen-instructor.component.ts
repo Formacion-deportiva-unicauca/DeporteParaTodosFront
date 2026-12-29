@@ -17,6 +17,11 @@ import { descargarExcelResumen } from 'src/app/shared/resumen-instructor-excel';
 
 let siguienteId = 0;
 
+/** Lo que cambia el resumen: el endpoint no usa vínculo ni agruparFuncionarios, así que no cuentan. */
+function claveDeFiltros(f: FiltrosReporte): string {
+  return JSON.stringify([f.mes, f.disciplina, f.modalidad, f.publico, f.genero, f.facultad, f.curso?.categoria ?? '', f.curso?.curso ?? '', f.programa]);
+}
+
 /**
  * "Resumen por deporte e instructor": una fila por instructor, agrupada por deporte (con subtotal) y un total general. Pide el
  * resumen al backend con los filtros YA aplicados del reporte y lo exporta a Excel con el formato del informe del coordinador.
@@ -32,6 +37,8 @@ let siguienteId = 0;
 export class ResumenInstructorComponent implements OnChanges, OnDestroy {
   /** Los filtros aplicados del reporte; cada objeto nuevo vuelve a pedir el resumen. */
   @Input() filtros: FiltrosReporte | null = null;
+  /** Solo se pide al backend mientras su pestaña está abierta; y no se repite con los mismos filtros. */
+  @Input() activo = true;
 
   readonly prefijo = `resumen-${++siguienteId}`;
   readonly textoVacio = TEXTO_VACIO_RESUMEN;
@@ -55,10 +62,16 @@ export class ResumenInstructorComponent implements OnChanges, OnDestroy {
   exportando = false;
 
   private peticion?: Subscription;
+  /** Con qué filtros se cargó (o se está cargando) el resumen que se ve. */
+  private claveCargada = '';
+  private claveEnCurso = '';
 
   constructor(private servicio: ReporteMensualService, private notificaciones: NotificacionService) {}
 
   ngOnChanges(): void {
+    if (!this.activo || !this.filtros?.mes) return;
+    const clave = claveDeFiltros(this.filtros);
+    if (clave === this.claveCargada || clave === this.claveEnCurso) return;
     this.cargar();
   }
 
@@ -70,14 +83,19 @@ export class ResumenInstructorComponent implements OnChanges, OnDestroy {
     if (!this.filtros?.mes) return;
     this.peticion?.unsubscribe();
     this.estado = 'cargando';
+    const clave = claveDeFiltros(this.filtros);
+    this.claveEnCurso = clave;
     this.peticion = this.servicio.getResumenDeporteInstructor(this.filtros).subscribe({
       next: datos => {
+        this.claveCargada = clave;
+        this.claveEnCurso = '';
         this.datos = datos;
         this.colapsados = new Set<string>();
         this.armar();
         this.estado = resumenVacio(datos) ? 'vacio' : 'listo';
       },
       error: () => {
+        this.claveEnCurso = '';
         this.datos = null;
         this.grupos = [];
         this.estado = 'error';
