@@ -46,7 +46,7 @@ describe('DetallePorDeporteComponent', () => {
   const q = <T extends HTMLElement>(sel: string): T => el.querySelector(sel) as T;
   const qa = (sel: string): HTMLElement[] => Array.from(el.querySelectorAll(sel)) as HTMLElement[];
   const detectar = (): void => fixture.detectChanges();
-  const celdas = (fila: HTMLElement): string[] => Array.from(fila.querySelectorAll('td')).map(c => (c.textContent ?? '').trim());
+  const celdas = (fila: HTMLElement): string[] => Array.from(fila.querySelectorAll('td:not(.col-estudiantes)')).map(c => (c.textContent ?? '').trim());
   const filaDe = (nombre: string): HTMLElement =>
     qa('.vista-tabla tbody tr').find(f => f.querySelector('th')?.textContent?.includes(nombre)) as HTMLElement;
 
@@ -69,7 +69,7 @@ describe('DetallePorDeporteComponent', () => {
     expect(q('.subtitulo').textContent!.trim()).toBe('Inscritos: personas matriculadas este mes. Atenciones: cada vez que una persona asistió a una clase.');
     const subtitulos = qa('.vista-tabla thead .fila-subtitulos th').map(th => th.textContent!.trim());
     expect(subtitulos).toEqual(['Total', 'Hombres', 'Mujeres', 'Total', 'Hombres', 'Mujeres']);
-    expect(qa('.vista-tabla thead tr:first-child th').map(th => th.textContent!.replace('?', '').trim())).toEqual(['Curso', 'Inscritos', 'Atenciones']);
+    expect(qa('.vista-tabla thead tr:first-child th').map(th => th.textContent!.replace('?', '').trim())).toEqual(['Curso', 'Inscritos', 'Atenciones', 'Estudiantes']);
   });
 
   it('nunca usa las abreviaturas "H" ni "M" como encabezado', () => {
@@ -101,7 +101,7 @@ describe('DetallePorDeporteComponent', () => {
     expect(fila.querySelector('.deporte-gris')!.textContent!.trim()).toBe('Atletismo');
     expect(fila.querySelector('.celda-curso')).toBeNull();                       // sin sangría
     expect(fila.querySelector('[aria-expanded]')).toBeNull();
-    expect(Array.from(fila.querySelectorAll('td'))).toHaveSize(6);                // Total, Hombres, Mujeres + Atenciones, una sola vez
+    expect(Array.from(fila.querySelectorAll('td:not(.col-estudiantes)'))).toHaveSize(6);                // Total, Hombres, Mujeres + Atenciones, una sola vez
     // El número del curso (10 inscritos) aparece UNA vez en toda la columna de Inscritos del tbody de Atletismo.
     expect(Array.from(el.querySelectorAll('.vista-tabla tbody')[1].querySelectorAll('td')).filter(t => t.textContent!.trim() === '10')).toHaveSize(1);
   });
@@ -266,53 +266,44 @@ describe('DetallePorDeporteComponent', () => {
     });
   });
 
-  describe('ayuda "?"', () => {
-    const botones = (): HTMLButtonElement[] => qa('.ayuda-grupo') as HTMLButtonElement[];
-
-    it('hay un "?" en Inscritos y otro en Atenciones, con nombre accesible y aria-expanded', () => {
+  describe('estilo del resumen por instructor', () => {
+    it('no hay iconos "?" en los títulos: la explicación va en una línea bajo el título de la tarjeta', () => {
       crear();
-      expect(botones().map(b => b.getAttribute('aria-label'))).toEqual(['¿Qué significa Inscritos?', '¿Qué significa Atenciones?']);
-      expect(botones().every(b => b.getAttribute('aria-expanded') === 'false')).toBeTrue();
-      expect(q('.tooltip-ayuda')).toBeNull();
+      expect(qa('.ayuda-grupo')).toHaveSize(0);
+      expect(qa('.tooltip-ayuda')).toHaveSize(0);
+      expect(q('.subtitulo').textContent!.trim()).toBe('Inscritos: personas matriculadas este mes. Atenciones: cada vez que una persona asistió a una clase.');
     });
 
-    it('al pulsarlo se abre el cuadro; pulsarlo otra vez lo cierra', () => {
+    it('el encabezado tiene la fila de grupos Inscritos y Atenciones, subcolumnas Total, Hombres y Mujeres, y la columna final Estudiantes', () => {
       crear();
-      botones()[1].click();
-      detectar();
-      expect(q('.tooltip-ayuda').textContent).toContain('Cada vez que una persona asistió a una clase');
-      expect(botones()[1].getAttribute('aria-expanded')).toBe('true');
-      botones()[1].click();
-      detectar();
-      expect(q('.tooltip-ayuda')).toBeNull();
+      const grupos = qa('.vista-tabla thead tr:first-child th').map(th => th.textContent!.trim());
+      expect(grupos).toEqual(['Curso', 'Inscritos', 'Atenciones', 'Estudiantes']);
+      expect(qa('.vista-tabla thead tr.fila-subtitulos th').map(th => th.textContent!.trim()))
+        .toEqual(['Total', 'Hombres', 'Mujeres', 'Total', 'Hombres', 'Mujeres']);
+      expect(qa('.vista-tabla thead th.inicio-bloque').length).toBeGreaterThanOrEqual(4);   // separadores verticales entre grupos
     });
 
-    it('se cierra con Esc, y el foco vuelve a su botón', () => {
+    it('las columnas de Atenciones ya no llevan fondo gris propio', () => {
       crear();
-      document.body.appendChild(el);
-      const enfocar = spyOn(botones()[0], 'focus');
-      botones()[0].click();
-      detectar();
-      expect(q('.tooltip-ayuda').textContent).toContain('sin lista de espera');
-      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
-      detectar();
-      expect(q('.tooltip-ayuda')).toBeNull();
-      expect(enfocar).toHaveBeenCalled();
-      el.remove();
+      expect(qa('.col-atenciones')).toHaveSize(0);
     });
 
-    it('se cierra al pulsar fuera, pero no al pulsar dentro del cuadro', () => {
+    it('la celda del curso: nombre en negrita y, en una sola línea, el deporte en gris con las etiquetas; el enlace va en la columna Estudiantes', () => {
       crear();
-      document.body.appendChild(el);
-      botones()[0].click();
-      detectar();
-      q('.tooltip-ayuda').click();
-      detectar();
-      expect(q('.tooltip-ayuda')).not.toBeNull();
-      document.body.click();
-      detectar();
-      expect(q('.tooltip-ayuda')).toBeNull();
-      el.remove();
+      const fila = filaDe('Atletismo semillero');
+      const th = fila.querySelector('th')!;
+      expect(th.querySelector('.nombre-curso')!.textContent!.trim()).toBe('Atletismo semillero');
+      const linea = th.querySelector('.linea-secundaria')!;
+      expect(Array.from(linea.children).map(e => e.textContent!.trim())).toEqual(['Atletismo', 'Semillero', 'Estudiantes']);
+      expect(th.querySelector('.ver-estudiantes')).toBeNull();
+      expect(fila.querySelector('td.col-estudiantes .ver-estudiantes')).not.toBeNull();
+    });
+
+    it('la fila Total general lleva su fila propia (pie de tabla) y su celda de Estudiantes vacía', () => {
+      crear();
+      const total = q('tfoot .fila-total');
+      expect(total.querySelector('th')!.textContent!.trim()).toBe('Total general');
+      expect(total.querySelector('td.col-estudiantes')!.textContent!.trim()).toBe('');
     });
   });
 
@@ -324,7 +315,7 @@ describe('DetallePorDeporteComponent', () => {
       expect(Array.from(tarjeta.querySelectorAll('.etiqueta')).map(e => e.textContent!.trim())).toEqual(['Recreativo', 'Toda la comunidad']);
       const bloques = Array.from(tarjeta.querySelectorAll('.bloque')).map(b => Array.from(b.querySelectorAll('span')).map(s => s.textContent!.trim()));
       expect(bloques).toEqual([['Inscritos', '6', 'Hombres 3', 'Mujeres 3'], ['Atenciones', '16', 'Hombres 8', 'Mujeres 8']]);
-      expect(tarjeta.querySelector('.bloque.col-atenciones')).not.toBeNull();   // lleva el divisor vertical
+      expect(tarjeta.querySelectorAll('.bloque')).toHaveSize(2);
     });
 
     it('un deporte con un solo curso es una sola tarjeta, con el deporte en gris bajo el nombre y sin encabezado contraíble', () => {

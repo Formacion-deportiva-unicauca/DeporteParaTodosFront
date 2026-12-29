@@ -1,4 +1,4 @@
-import { Component, ElementRef, EventEmitter, HostListener, Input, OnChanges, Output } from '@angular/core';
+import { Component, EventEmitter, Input, OnChanges, Output } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { MatIconModule } from '@angular/material/icon';
 import { CursoSeleccionado, DetalleDeporteDTO, InscritosVinculoDTO, TotalGeneralDTO } from 'src/app/Models/DTOs/reporte-mensual-dto';
@@ -35,10 +35,6 @@ export class DetallePorDeporteComponent implements OnChanges {
   readonly nombrePublico = nombrePublico;
   readonly textoCursos = textoCursos;
   readonly etiquetaPlural = etiquetaVinculoPlural;
-  readonly textosAyuda = {
-    inscritos: 'Personas matriculadas en algún momento del mes, sin lista de espera. Quien está en dos cursos cuenta dos veces.',
-    atenciones: 'Cada vez que una persona asistió a una clase: una atención por persona y clase.',
-  };
 
   /** Deportes contraídos; por defecto todo está expandido. */
   colapsados = new Set<string>();
@@ -47,18 +43,12 @@ export class DetallePorDeporteComponent implements OnChanges {
   columnasVinculo: string[] = [];
   /** La vista Vínculo solo existe si TODAS las filas traen inscritosPorVinculo (un backend anterior no lo envía). */
   vinculoDisponible = false;
-  ayudaAbierta: 'inscritos' | 'atenciones' | null = null;
-  posicionAyuda = { top: 0, left: 0 };
-
-  constructor(private anfitrion: ElementRef<HTMLElement>) {}
-
   ngOnChanges(): void {
     this.colapsados = new Set<string>();
     this.notas = notasDelDetalle(this.detalle, this.total);
     const listas = [this.total?.inscritosPorVinculo, ...this.detalle.flatMap(d => [d.subtotal.inscritosPorVinculo, ...d.cursos.map(c => c.inscritosPorVinculo)])];
     this.vinculoDisponible = !!this.total && listas.every(l => Array.isArray(l));
     this.columnasVinculo = this.vinculoDisponible ? [...new Set(listas.flatMap(l => (l ?? []).map(v => v.vinculo)))] : [];
-    this.ayudaAbierta = null;
   }
 
   /** Lo que se dibuja: si piden Vínculo y no hay datos, se queda en Género en vez de romper la tabla. */
@@ -116,35 +106,5 @@ export class DetallePorDeporteComponent implements OnChanges {
 
   idDeporte(indice: number, sufijo = ''): string {
     return `${this.prefijo}-d${indice}${sufijo}`;
-  }
-
-  /** La ayuda se abre y se cierra con el mismo botón; se dibuja bajo el botón, dentro de la tarjeta. */
-  alternarAyuda(clave: 'inscritos' | 'atenciones', boton: HTMLElement, seccion: HTMLElement): void {
-    if (this.ayudaAbierta === clave) {
-      this.ayudaAbierta = null;
-      return;
-    }
-    const b = boton.getBoundingClientRect();
-    const s = seccion.getBoundingClientRect();
-    const ancho = Math.min(280, s.width);
-    this.posicionAyuda = { top: b.bottom - s.top + 6, left: Math.max(0, Math.min(b.left - s.left, s.width - ancho)) };
-    this.ayudaAbierta = clave;
-  }
-
-  /** Escape la cierra desde cualquier parte, y devuelve el foco a su botón. */
-  @HostListener('document:keydown.escape')
-  cerrarAyuda(): void {
-    if (!this.ayudaAbierta) return;
-    const clave = this.ayudaAbierta;
-    this.ayudaAbierta = null;
-    this.anfitrion.nativeElement.querySelector<HTMLElement>(`[data-ayuda="${clave}"]`)?.focus();
-  }
-
-  /** Pulsar fuera de la ayuda y de sus botones la cierra. */
-  @HostListener('document:click', ['$event'])
-  alPulsar(evento: Event): void {
-    if (!this.ayudaAbierta) return;
-    const destino = evento.target as HTMLElement | null;
-    if (!destino?.closest('.ayuda-grupo, .tooltip-ayuda')) this.ayudaAbierta = null;
   }
 }

@@ -1,4 +1,4 @@
-<section #seccion class="detalle" aria-labelledby="titulo-detalle">
+<section class="detalle" aria-labelledby="titulo-detalle">
   <div class="cabecera">
     <div>
       <h2 id="titulo-detalle" class="titulo">Detalle por curso</h2>
@@ -25,28 +25,21 @@
     </div>
 
     <!-- Computador: tabla -->
-    <div class="vista-tabla" tabindex="0" role="region" aria-label="Tabla de detalle por curso" (scroll)="ayudaAbierta = null">
+    <div class="vista-tabla" tabindex="0" role="region" aria-label="Tabla de detalle por curso">
       <table class="tabla">
         <caption class="solo-lectores">Detalle por curso: inscritos y atenciones por deporte y curso</caption>
         <thead>
           <tr>
             <th scope="col" rowspan="2" class="col-curso">Curso</th>
-            <th scope="colgroup" [attr.colspan]="columnasInscritos" class="grupo">Inscritos
-              <button type="button" class="ayuda-grupo" #ayudaInscritos data-ayuda="inscritos" aria-label="¿Qué significa Inscritos?"
-                      [attr.aria-expanded]="ayudaAbierta === 'inscritos'" [attr.aria-controls]="ayudaAbierta === 'inscritos' ? 'tooltip-ayuda' : null"
-                      (click)="alternarAyuda('inscritos', ayudaInscritos, seccion)">?</button>
-            </th>
-            <th scope="colgroup" colspan="3" class="grupo inicio-atenciones col-atenciones">Atenciones
-              <button type="button" class="ayuda-grupo" #ayudaAtenciones data-ayuda="atenciones" aria-label="¿Qué significa Atenciones?"
-                      [attr.aria-expanded]="ayudaAbierta === 'atenciones'" [attr.aria-controls]="ayudaAbierta === 'atenciones' ? 'tooltip-ayuda' : null"
-                      (click)="alternarAyuda('atenciones', ayudaAtenciones, seccion)">?</button>
-            </th>
+            <th scope="colgroup" [attr.colspan]="columnasInscritos" class="grupo inicio-bloque">Inscritos</th>
+            <th scope="colgroup" colspan="3" class="grupo inicio-bloque">Atenciones</th>
+            <th scope="col" rowspan="2" class="col-estudiantes inicio-bloque">Estudiantes</th>
           </tr>
           <tr class="fila-subtitulos">
-            <th scope="col" class="num total">Total</th>
+            <th scope="col" class="num total inicio-bloque">Total</th>
             <ng-container *ngIf="!porVinculo"><th scope="col" class="num">Hombres</th><th scope="col" class="num">Mujeres</th></ng-container>
             <ng-container *ngIf="porVinculo"><th scope="col" class="num columna-vinculo" *ngFor="let v of columnasVinculo">{{ etiquetaPlural(v) }}</th></ng-container>
-            <th scope="col" class="num total inicio-atenciones col-atenciones">Total</th><th scope="col" class="num col-atenciones">Hombres</th><th scope="col" class="num col-atenciones">Mujeres</th>
+            <th scope="col" class="num total inicio-bloque">Total</th><th scope="col" class="num">Hombres</th><th scope="col" class="num">Mujeres</th>
           </tr>
         </thead>
         <tbody *ngFor="let d of detalle; let i = index" [id]="idDeporte(i)">
@@ -55,6 +48,7 @@
             <tr class="fila-curso fila-unica" *ngFor="let c of d.cursos">
               <th scope="row" class="celda-unica"><ng-container *ngTemplateOutlet="celdaCurso; context: { $implicit: c, deporte: d.deporte }"></ng-container></th>
               <ng-container *ngTemplateOutlet="celdas; context: { $implicit: c }"></ng-container>
+              <td class="col-estudiantes inicio-bloque"><ng-container *ngTemplateOutlet="enlaceEstudiantes; context: { $implicit: c }"></ng-container></td>
             </tr>
           </ng-container>
           <!-- Varios cursos: fila de deporte con subtotal y debajo sus cursos con sangría -->
@@ -69,11 +63,13 @@
                 </button>
               </th>
               <ng-container *ngTemplateOutlet="celdas; context: { $implicit: d.subtotal }"></ng-container>
+              <td class="col-estudiantes inicio-bloque"></td>
             </tr>
             <ng-container *ngIf="!estaColapsado(d.deporte)">
               <tr class="fila-curso" *ngFor="let c of d.cursos">
                 <th scope="row" class="celda-curso"><ng-container *ngTemplateOutlet="celdaCurso; context: { $implicit: c }"></ng-container></th>
                 <ng-container *ngTemplateOutlet="celdas; context: { $implicit: c }"></ng-container>
+                <td class="col-estudiantes inicio-bloque"><ng-container *ngTemplateOutlet="enlaceEstudiantes; context: { $implicit: c }"></ng-container></td>
               </tr>
             </ng-container>
           </ng-container>
@@ -82,6 +78,7 @@
           <tr class="fila-total">
             <th scope="row">Total general</th>
             <ng-container *ngTemplateOutlet="celdas; context: { $implicit: t }"></ng-container>
+            <td class="col-estudiantes inicio-bloque"></td>
           </tr>
         </tfoot>
       </table>
@@ -121,7 +118,7 @@
 
     <!-- Piezas que se repiten: los números de una fila, el nombre de un curso y los dos bloques del celular -->
     <ng-template #celdas let-o>
-      <td class="num total">{{ numero(o.inscritos.total) }}</td>
+      <td class="num total inicio-bloque">{{ numero(o.inscritos.total) }}</td>
       <ng-container *ngIf="!porVinculo">
         <td class="num sexo">{{ numero(o.inscritos.hombres) }}</td>
         <td class="num sexo">{{ numero(o.inscritos.mujeres) }}</td>
@@ -129,23 +126,27 @@
       <ng-container *ngIf="porVinculo">
         <td class="num sexo" *ngFor="let v of columnasVinculo">{{ numero(cantidad(o.inscritosPorVinculo, v)) }}</td>
       </ng-container>
-      <td class="num total inicio-atenciones col-atenciones">{{ numero(o.atenciones.total) }}</td>
-      <td class="num sexo col-atenciones">{{ numero(o.atenciones.hombres) }}</td>
-      <td class="num sexo col-atenciones">{{ numero(o.atenciones.mujeres) }}</td>
+      <td class="num total inicio-bloque">{{ numero(o.atenciones.total) }}</td>
+      <td class="num sexo">{{ numero(o.atenciones.hombres) }}</td>
+      <td class="num sexo">{{ numero(o.atenciones.mujeres) }}</td>
     </ng-template>
 
     <ng-template #celdaCurso let-c let-deporte="deporte">
       <span class="nombre-curso">{{ c.curso }}</span>
-      <span class="deporte-gris" *ngIf="deporte">{{ deporte }}</span>
-      <span class="etiquetas">
+      <span class="linea-secundaria">
+        <span class="deporte-gris" *ngIf="deporte">{{ deporte }}</span>
         <span class="etiqueta">{{ c.categoria }}</span>
         <span class="etiqueta">{{ nombrePublico(c.publico) }}</span>
       </span>
+    </ng-template>
+
+    <ng-template #enlaceEstudiantes let-c>
       <button type="button" class="ver-estudiantes" [attr.aria-label]="'Ver estudiantes de ' + c.curso" (click)="verEstudiantes.emit({ categoria: c.categoria, curso: c.curso })"><mat-icon aria-hidden="true">groups</mat-icon> Ver estudiantes</button>
     </ng-template>
 
     <ng-template #tarjetaCurso let-c let-deporte="deporte">
       <ng-container *ngTemplateOutlet="celdaCurso; context: { $implicit: c, deporte: deporte }"></ng-container>
+      <ng-container *ngTemplateOutlet="enlaceEstudiantes; context: { $implicit: c }"></ng-container>
       <div class="bloques"><ng-container *ngTemplateOutlet="bloques; context: { $implicit: c }"></ng-container></div>
     </ng-template>
 
@@ -161,15 +162,13 @@
           <span class="cifra-sexo" *ngFor="let v of columnasVinculo">{{ etiquetaPlural(v) }}: {{ numero(cantidad(o.inscritosPorVinculo, v)) }}</span>
         </ng-container>
       </div>
-      <div class="bloque col-atenciones">
+      <div class="bloque">
         <span class="titulo-bloque">Atenciones</span>
         <span class="cifra-total">{{ numero(o.atenciones.total) }}</span>
         <span class="cifra-sexo">Hombres {{ numero(o.atenciones.hombres) }}</span>
         <span class="cifra-sexo">Mujeres {{ numero(o.atenciones.mujeres) }}</span>
       </div>
     </ng-template>
-
-    <div *ngIf="ayudaAbierta" id="tooltip-ayuda" class="tooltip-ayuda" [style.top.px]="posicionAyuda.top" [style.left.px]="posicionAyuda.left">{{ textosAyuda[ayudaAbierta] }}</div>
 
     <p class="nota" *ngIf="notas.personasDistintas">{{ notas.personasDistintas }}</p>
     <p class="nota" *ngIf="notas.sinDato && !porVinculo">{{ notas.sinDato }}</p>
