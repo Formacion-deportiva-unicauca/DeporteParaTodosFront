@@ -52,6 +52,8 @@ button:focus-visible, .vista-tabla:focus-visible { outline: 3px solid var(--colo
 .nombre-deporte { font-family: var(--fuente-titulos); font-size: 1rem; font-weight: 700; color: #000066; }
 .n-cursos { margin-left: 0.35rem; font-size: var(--texto-caption); font-weight: 400; color: #5b6070; }
 .celda-curso { padding-left: 2.25rem !important; font-weight: 400; }
+.celda-unica { font-weight: 400; }
+.deporte-gris { display: block; font-size: var(--texto-caption); font-weight: 400; color: #5b6070; }
 .nombre-curso { display: block; font-weight: 700; color: #000066; }
 .etiquetas { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.25rem; }
 .etiqueta { padding: 0.05rem 0.55rem; border-radius: var(--radio-total); background: #eef1fa; font-size: 0.75rem; line-height: 1.5; color: #3b4261; }
@@ -88,3 +90,4 @@ button:focus-visible, .vista-tabla:focus-visible { outline: 3px solid var(--colo
   .vista-tabla { display: none; }
   .vista-tarjetas { display: block; }
 }
+.deporte-unico .tarjeta-curso { border-top: 0; }

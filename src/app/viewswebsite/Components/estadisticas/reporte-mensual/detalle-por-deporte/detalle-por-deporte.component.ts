@@ -90,8 +90,18 @@ export class DetallePorDeporteComponent implements OnChanges {
     return this.colapsados.size === 0;
   }
 
+  /** Un deporte con un solo curso se dibuja como una única fila: no tiene subtotal aparte ni flecha para contraer. */
+  esUnico(d: DetalleDeporteDTO): boolean {
+    return d.cursos.length === 1;
+  }
+
+  /** "Contraer todo" solo tiene sentido si algún deporte tiene varios cursos. */
+  get hayVarios(): boolean {
+    return this.detalle.some(d => !this.esUnico(d));
+  }
+
   alternarTodo(): void {
-    this.colapsados = this.todoExpandido ? new Set(this.detalle.map(d => d.deporte)) : new Set<string>();
+    this.colapsados = this.todoExpandido ? new Set(this.detalle.filter(d => !this.esUnico(d)).map(d => d.deporte)) : new Set<string>();
   }
 
   estaColapsado(deporte: string): boolean {

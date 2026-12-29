@@ -17,6 +17,16 @@ const DETALLE: DetalleDeporteDTO[] = [
 ];
 const TOTAL: TotalGeneralDTO = { inscritos: conteo(14, 10), atenciones: conteo(14, 13), personasDistintasInscritas: 24, personasDistintasAtendidas: 14 };
 
+/** Atletismo con UN curso y Baloncesto con DOS: 10 + (6 + 4) inscritos y 1 + (16 + 6) atenciones. */
+const DETALLE_MIXTO: DetalleDeporteDTO[] = [
+  DETALLE[1],
+  { deporte: 'Baloncesto', cursos: [
+      { categoria: 'Recreativo', curso: 'Baloncesto masculino', publico: 'MIXTO', inscritos: conteo(3, 3), atenciones: conteo(8, 8) },
+      { categoria: 'Recreativo', curso: 'Baloncesto recreativo femenino', publico: 'ESTUDIANTE', inscritos: conteo(0, 4), atenciones: conteo(0, 6) }],
+    subtotal: { inscritos: conteo(3, 7), atenciones: conteo(8, 14), personasDistintasInscritas: 10, personasDistintasAtendidas: 10 } },
+];
+const TOTAL_MIXTO: TotalGeneralDTO = { inscritos: conteo(10, 10), atenciones: conteo(8, 15), personasDistintasInscritas: 20, personasDistintasAtendidas: 11 };
+
 const lista = (e: number, d: number, a: number, c: number): InscritosVinculoDTO[] => [
   { vinculo: 'Estudiante', inscritos: e }, { vinculo: 'Docente', inscritos: d }, { vinculo: 'Administrativo', inscritos: a }, { vinculo: 'Contratista', inscritos: c }];
 
@@ -80,14 +90,36 @@ describe('DetallePorDeporteComponent', () => {
     expect(q('.vista-tabla tfoot th').textContent!.trim()).toBe('Total general');
   });
 
-  it('agrupa por deporte: fila de deporte con "N curso(s)" y sus subtotales, y los cursos debajo, en el orden recibido', () => {
+  it('un deporte con UN curso es una sola fila: sin fila de deporte, sin flecha, con el deporte en gris bajo el nombre y los números una vez', () => {
     crear();
-    const deportes = qa('.vista-tabla .fila-deporte');
-    expect(deportes.map(f => f.querySelector('.nombre-deporte')!.textContent!.trim())).toEqual(['Ajedrez', 'Atletismo', 'Baloncesto', 'Pesas']);
-    expect(deportes[0].querySelector('.n-cursos')!.textContent!.trim()).toBe('1 curso');
-    expect(celdas(deportes[1])).toEqual(['10', '7', '3', '1', '0', '1']);
-    const orden = qa('.vista-tabla tbody tr').map(f => f.className.includes('fila-deporte') ? 'D' : 'C').join('');
-    expect(orden).toBe('DCDCDCDC');
+    expect(qa('.vista-tabla .fila-deporte')).toHaveSize(0);
+    expect(qa('.vista-tabla .boton-deporte')).toHaveSize(0);
+    expect(qa('.vista-tabla tbody tr')).toHaveSize(4);
+    expect(qa('.vista-tabla tbody tr').map(f => f.className)).toEqual(Array(4).fill('fila-curso fila-unica'));
+    const fila = filaDe('Atletismo semillero');
+    expect(fila.querySelector('.nombre-curso')!.textContent!.trim()).toBe('Atletismo semillero');
+    expect(fila.querySelector('.deporte-gris')!.textContent!.trim()).toBe('Atletismo');
+    expect(fila.querySelector('.celda-curso')).toBeNull();                       // sin sangría
+    expect(fila.querySelector('[aria-expanded]')).toBeNull();
+    expect(Array.from(fila.querySelectorAll('td'))).toHaveSize(6);                // Total, Hombres, Mujeres + Atenciones, una sola vez
+    // El número del curso (10 inscritos) aparece UNA vez en toda la columna de Inscritos del tbody de Atletismo.
+    expect(Array.from(el.querySelectorAll('.vista-tabla tbody')[1].querySelectorAll('td')).filter(t => t.textContent!.trim() === '10')).toHaveSize(1);
+  });
+
+  it('un deporte con DOS o más cursos conserva su fila de deporte (flecha y subtotales) y sus cursos debajo, con sangría', () => {
+    crear(DETALLE_MIXTO, TOTAL_MIXTO);
+    const orden = qa('.vista-tabla tbody tr').map(f => f.classList.contains('fila-deporte') ? 'D' : f.classList.contains('fila-unica') ? 'U' : 'C').join('');
+    expect(orden).toBe('UDCC');   // en el orden recibido
+    const deporte = qa('.vista-tabla .fila-deporte');
+    expect(deporte).toHaveSize(1);
+    expect(deporte[0].querySelector('.nombre-deporte')!.textContent!.trim()).toBe('Baloncesto');
+    expect(deporte[0].querySelector('.n-cursos')!.textContent!.trim()).toBe('2 cursos');
+    expect(celdas(deporte[0])).toEqual(['10', '3', '7', '22', '8', '14']);
+    expect(celdas(filaDe('Baloncesto masculino'))).toEqual(['6', '3', '3', '16', '8', '8']);
+    expect(celdas(filaDe('Baloncesto recreativo femenino'))).toEqual(['4', '0', '4', '6', '0', '6']);
+    expect(filaDe('Baloncesto masculino').querySelector('.celda-curso')).not.toBeNull();
+    expect(filaDe('Baloncesto masculino').querySelector('.deporte-gris')).toBeNull();
+    expect(celdas(q('.vista-tabla tfoot tr'))).toEqual(['20', '10', '10', '23', '8', '15']);
   });
 
   it('el curso lleva su categoría y su público con las etiquetas pedidas (Estudiantes, Funcionarios, Toda la comunidad)', () => {
@@ -116,6 +148,19 @@ describe('DetallePorDeporteComponent', () => {
       expect(botones[2].type).toBe('button');
     });
 
+    it('con un deporte de varios cursos, cada curso lleva el suyo y "Ver estudiantes" emite el curso correcto', () => {
+      crear(DETALLE_MIXTO, TOTAL_MIXTO);
+      expect(qa('.vista-tabla .ver-estudiantes')).toHaveSize(3);
+      const emitidos: { categoria: string; curso: string }[] = [];
+      fixture.componentInstance.verEstudiantes.subscribe(c => emitidos.push(c));
+      (qa('.vista-tabla .ver-estudiantes')[2] as HTMLButtonElement).click();
+      (qa('.vista-tarjetas .ver-estudiantes')[1] as HTMLButtonElement).click();
+      expect(emitidos).toEqual([
+        { categoria: 'Recreativo', curso: 'Baloncesto recreativo femenino' },
+        { categoria: 'Recreativo', curso: 'Baloncesto masculino' },
+      ]);
+    });
+
     it('las filas de deporte no lo llevan, y cada tarjeta de celular sí', () => {
       crear();
       expect(qa('.vista-tabla .fila-deporte .ver-estudiantes')).toHaveSize(0);
@@ -138,58 +183,58 @@ describe('DetallePorDeporteComponent', () => {
   });
 
   describe('contraer y expandir', () => {
+    const mixto = (): void => crear(DETALLE_MIXTO, TOTAL_MIXTO);
+
     it('por defecto todo está expandido y el enlace dice "Contraer todo"', () => {
-      crear();
-      expect(qa('.vista-tabla .fila-curso').length).toBe(4);
+      mixto();
+      expect(qa('.vista-tabla .fila-curso')).toHaveSize(3);
       expect(q('.enlace').textContent!.trim()).toBe('Contraer todo');
       expect(qa('.vista-tabla .boton-deporte').every(b => b.getAttribute('aria-expanded') === 'true')).toBeTrue();
     });
 
-    it('la flecha de un deporte contrae solo sus cursos, con aria-expanded al día; los subtotales siguen visibles', () => {
-      crear();
-      const boton = qa('.vista-tabla .boton-deporte')[1] as HTMLButtonElement;
+    it('la flecha de un deporte con varios cursos contrae solo sus cursos, con aria-expanded al día; el subtotal sigue visible', () => {
+      mixto();
+      const boton = q<HTMLButtonElement>('.vista-tabla .boton-deporte');
       boton.click();
       detectar();
       expect(boton.getAttribute('aria-expanded')).toBe('false');
-      expect(qa('.vista-tabla .fila-curso').length).toBe(3);
-      expect(filaDe('Atletismo semillero')).toBeUndefined();
-      expect(celdas(qa('.vista-tabla .fila-deporte')[1])).toEqual(['10', '7', '3', '1', '0', '1']);
+      expect(qa('.vista-tabla .fila-curso')).toHaveSize(1);                      // solo queda la fila única de Atletismo
+      expect(filaDe('Baloncesto masculino')).toBeUndefined();
+      expect(celdas(q('.vista-tabla .fila-deporte'))).toEqual(['10', '3', '7', '22', '8', '14']);
       boton.click();
       detectar();
       expect(boton.getAttribute('aria-expanded')).toBe('true');
-      expect(qa('.vista-tabla .fila-curso').length).toBe(4);
+      expect(qa('.vista-tabla .fila-curso')).toHaveSize(3);
     });
 
-    it('"Contraer todo" contrae todos los deportes y pasa a "Expandir todo", que los vuelve a abrir', () => {
-      crear();
+    it('"Contraer todo" solo actúa sobre los deportes con varios cursos; la fila única no desaparece', () => {
+      mixto();
       q<HTMLButtonElement>('.enlace').click();
       detectar();
-      expect(qa('.vista-tabla .fila-curso').length).toBe(0);
+      expect(qa('.vista-tabla .fila-curso')).toHaveSize(1);
+      expect(filaDe('Atletismo semillero')).toBeDefined();
       expect(q('.enlace').textContent!.trim()).toBe('Expandir todo');
       expect(qa('.vista-tabla .boton-deporte').every(b => b.getAttribute('aria-expanded') === 'false')).toBeTrue();
-      expect(q('.vista-tabla tfoot')).not.toBeNull();                       // el total general no se contrae
-
+      expect(q('.vista-tabla tfoot')).not.toBeNull();
       q<HTMLButtonElement>('.enlace').click();
       detectar();
-      expect(qa('.vista-tabla .fila-curso').length).toBe(4);
+      expect(qa('.vista-tabla .fila-curso')).toHaveSize(3);
       expect(q('.enlace').textContent!.trim()).toBe('Contraer todo');
     });
 
-    it('con un solo deporte contraído, el enlace ofrece "Expandir todo" (hay algo que abrir)', () => {
+    it('si ningún deporte tiene varios cursos, el enlace no se muestra', () => {
       crear();
-      (qa('.vista-tabla .boton-deporte')[0] as HTMLButtonElement).click();
-      detectar();
-      expect(q('.enlace').textContent!.trim()).toBe('Expandir todo');
+      expect(q('.enlace')).toBeNull();
     });
 
     it('al llegar un reporte nuevo todo vuelve a estar expandido', () => {
-      crear();
+      mixto();
       q<HTMLButtonElement>('.enlace').click();
       detectar();
-      fixture.componentInstance.detalle = [...DETALLE];
+      fixture.componentInstance.detalle = [...DETALLE_MIXTO];
       fixture.componentInstance.ngOnChanges();
       detectar();
-      expect(qa('.vista-tabla .fila-curso').length).toBe(4);
+      expect(qa('.vista-tabla .fila-curso')).toHaveSize(3);
     });
   });
 
@@ -282,18 +327,30 @@ describe('DetallePorDeporteComponent', () => {
       expect(tarjeta.querySelector('.bloque.col-atenciones')).not.toBeNull();   // lleva el divisor vertical
     });
 
-    it('los deportes son encabezados contraíbles con sus subtotales, y también hay total general', () => {
+    it('un deporte con un solo curso es una sola tarjeta, con el deporte en gris bajo el nombre y sin encabezado contraíble', () => {
       crear();
-      const deporte = qa('.vista-tarjetas .deporte-movil')[0];
+      expect(qa('.vista-tarjetas .boton-deporte')).toHaveSize(0);
+      const tarjetas = qa('.vista-tarjetas .tarjeta-curso');
+      expect(tarjetas).toHaveSize(4);
+      expect(tarjetas[1].querySelector('.deporte-gris')!.textContent!.trim()).toBe('Atletismo');
+      expect(tarjetas[1].querySelector('[aria-expanded]')).toBeNull();
+    });
+
+    it('un deporte con varios cursos es un encabezado contraíble con sus tarjetas, y también hay total general', () => {
+      crear(DETALLE_MIXTO, TOTAL_MIXTO);
+      expect(qa('.vista-tarjetas .tarjeta-curso')).toHaveSize(3);
+      const deporte = qa('.vista-tarjetas .deporte-movil')[1];
       const boton = deporte.querySelector('.boton-deporte') as HTMLButtonElement;
-      expect(deporte.querySelector('.subtotal')!.textContent).toContain('3');
+      expect(deporte.querySelector('.subtotal')!.textContent).toContain('10');
+      expect(deporte.querySelectorAll('.deporte-gris')).toHaveSize(0);
       boton.click();
       detectar();
       expect(boton.getAttribute('aria-expanded')).toBe('false');
-      expect(deporte.querySelectorAll('.tarjeta-curso').length).toBe(0);
+      expect(deporte.querySelectorAll('.tarjeta-curso')).toHaveSize(0);
       expect(deporte.querySelector('.subtotal')).not.toBeNull();
-      expect(q('.total-movil').textContent).toContain('24');
-      expect(q('.total-movil').textContent).toContain('27');
+      expect(qa('.vista-tarjetas .deporte-unico .tarjeta-curso')).toHaveSize(1);   // la tarjeta única no se contrae
+      expect(q('.total-movil').textContent).toContain('20');
+      expect(q('.total-movil').textContent).toContain('23');
     });
   });
 
@@ -342,6 +399,19 @@ describe('DetallePorDeporteComponent', () => {
       expect(celdas(filaDe('Pesas'))).toEqual(['5', '4', '0', '0', '1', '4', '2', '2']);
       expect(celdas(filaDe('Acondicionamiento físico nivel básico'))).toEqual(['5', '4', '0', '0', '1', '4', '2', '2']);
       expect(celdas(q('tfoot .fila-total'))).toEqual(['11', '7', '1', '1', '2', '20', '10', '10']);
+    });
+
+    it('en la vista Vínculo, la fila única lleva sus números una vez y el deporte con dos cursos mantiene subtotal y cursos', () => {
+      const dos: DetalleDeporteDTO = { deporte: 'Baloncesto', cursos: [
+          { categoria: 'Recreativo', curso: 'Baloncesto masculino', publico: 'MIXTO', inscritos: conteo(3, 3), atenciones: conteo(8, 8), inscritosPorVinculo: lista(3, 1, 1, 1) },
+          { categoria: 'Recreativo', curso: 'Baloncesto recreativo femenino', publico: 'ESTUDIANTE', inscritos: conteo(0, 4), atenciones: conteo(0, 6), inscritosPorVinculo: lista(4, 0, 0, 0) }],
+        subtotal: { inscritos: conteo(3, 7), atenciones: conteo(8, 14), personasDistintasInscritas: 10, personasDistintasAtendidas: 10, inscritosPorVinculo: lista(7, 1, 1, 1) } };
+      crear([DETALLE_V[1], dos], { ...TOTAL_V, inscritosPorVinculo: lista(11, 1, 1, 2) });
+      elegirVinculo();
+      expect(qa('.vista-tabla .fila-unica')).toHaveSize(1);
+      expect(celdas(filaDe('Acondicionamiento físico nivel básico'))).toEqual(['5', '4', '0', '0', '1', '4', '2', '2']);
+      expect(celdas(q('.vista-tabla .fila-deporte'))).toEqual(['10', '7', '1', '1', '1', '22', '8', '14']);
+      expect(celdas(filaDe('Baloncesto recreativo femenino'))).toEqual(['4', '4', '0', '0', '0', '6', '0', '6']);
     });
 
     it('la suma de los vínculos de cada fila es igual a su Total de inscritos', () => {
