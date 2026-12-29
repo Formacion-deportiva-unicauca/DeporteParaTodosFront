@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed, fakeAsync, flush, tick } from '@angular/core
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { Observable, Subject, of, throwError } from 'rxjs';
-import { DatosListadoInscritos, ListadoInscritosComponent } from './listado-inscritos.component';
+import { CONFIG_VENTANA_LISTADO, DatosListadoInscritos, ListadoInscritosComponent } from './listado-inscritos.component';
 import { ReporteMensualService } from 'src/app/services/reporte-mensual.service';
 import { NotificacionService } from 'src/app/shared/notificacion/notificacion.service';
 import { ListadoInscritosDTO } from 'src/app/Models/DTOs/listado-inscritos-dto';
@@ -11,7 +11,7 @@ import { LISTADO_FICTICIO, LISTADO_GRUPO_1 } from 'src/app/testing/listado-inscr
 
 const DATOS: DatosListadoInscritos = { categoria: 'Recreativo', curso: 'Baloncesto masculino', anio: 2026, mes: 11, mesClave: '2026-11' };
 
-describe('ListadoInscritosComponent (panel de inscritos)', () => {
+describe('ListadoInscritosComponent (ventana de inscritos)', () => {
   let fixture: ComponentFixture<ListadoInscritosComponent>;
   let component: ListadoInscritosComponent;
   let el: HTMLElement;
@@ -89,7 +89,7 @@ describe('ListadoInscritosComponent (panel de inscritos)', () => {
     it('botones "Exportar Excel" (secundario) y "Descargar PDF" (primario), con la nota y el aviso de datos personales', () => {
       expect(q('.btn-secundario').textContent).toContain('Exportar Excel');
       expect(q('.btn-principal').textContent).toContain('Descargar PDF');
-      expect(q('.ayuda').textContent!.trim()).toBe('Se descarga lo que ve ahora (grupo y búsqueda aplicados).');
+      expect(q('.ayuda').textContent!.trim()).toBe('Se descarga lo que ve ahora (grupo y búsqueda aplicados)');
       expect(q('.aviso').textContent).toContain('Contiene datos personales. Úselo solo para la gestión del programa.');
     });
 
@@ -113,13 +113,31 @@ describe('ListadoInscritosComponent (panel de inscritos)', () => {
       expect(q<HTMLSelectElement>('#listado-grupo').options).toHaveSize(3);
     });
 
-    it('tabla de tres columnas: Persona, Grupo y Atenciones, con "vínculo · programa" debajo del nombre y en el orden recibido', () => {
-      expect(qa('.tabla thead th').map(t => t.textContent!.trim())).toEqual(['Persona', 'Grupo', 'Atenciones']);
+    it('tabla de cinco columnas: Nombre completo, Vínculo, Programa, Grupo y Atenciones, en el orden recibido', () => {
+      expect(qa('.tabla thead th').map(t => t.textContent!.trim())).toEqual(['Nombre completo', 'Vínculo', 'Programa', 'Grupo', 'Atenciones']);
       expect(nombres()).toEqual(LISTADO_FICTICIO.personas.map(p => p.nombreCompleto));
-      const detalles = qa('.tabla tbody .detalle').map(d => d.textContent!.trim());
-      expect(detalles[0]).toBe('Administrativo · Sin programa');
-      expect(detalles[2]).toBe('Estudiante · Programa Ficticio A');
+      const celdas = (i: number): string[] => Array.from(qa('.tabla tbody tr')[i].querySelectorAll('th, td')).map(c => c.textContent!.trim());
+      expect(celdas(0)).toEqual(['Administrativo Ficticio 06', 'Administrativo', 'Sin programa', 'Grupo 2', '2']);
+      expect(celdas(2)).toEqual(['Estudiante Ficticio 01', 'Estudiante', 'Programa Ficticio A', 'Grupo 1', '4']);
       expect(qa('.tabla tbody tr')[2].querySelector('.num')!.textContent!.trim()).toBe('4');
+      expect(getComputedStyle(q('.tabla thead th')).position).toBe('sticky');
+    });
+
+    it('"Grupo 1" nunca se parte en dos líneas (nowrap) y la tabla no se sale de la ventana', () => {
+      const celda = q('.tabla tbody td.grupo');
+      expect(getComputedStyle(celda).whiteSpace).toBe('nowrap');
+    });
+
+    it('los nombres todo en mayúsculas o minúsculas se muestran como Nombre Propio; los mixtos no se tocan', () => {
+      servicio.getInscritosCurso.and.returnValue(of({ ...LISTADO_FICTICIO, personas: [
+        { nombreCompleto: 'JUAN DE LA CRUZ PEÑA', vinculo: 'Estudiante', programa: null, grupo: 'Grupo 1', atenciones: 1 },
+        { nombreCompleto: 'maría josé ñandú', vinculo: 'Docente', programa: null, grupo: 'Grupo 1', atenciones: 1 },
+        { nombreCompleto: 'Ana McDonald', vinculo: 'Docente', programa: null, grupo: 'Grupo 1', atenciones: 1 },
+      ] }));
+      component.cargar();
+      detectar();
+      expect(nombres()).toEqual(['Juan de la Cruz Peña', 'María José Ñandú', 'Ana McDonald']);
+      expect(qa('.tarjetas .tarjeta .nombre').map(n => n.textContent!.trim())).toEqual(['Juan de la Cruz Peña', 'María José Ñandú', 'Ana McDonald']);
     });
 
     it('nunca muestra identificación ni correo', () => {
@@ -129,11 +147,11 @@ describe('ListadoInscritosComponent (panel de inscritos)', () => {
     it('con un grupo elegido la columna Grupo se oculta; con "Todos" vuelve', () => {
       servicio.getInscritosCurso.and.returnValue(of(LISTADO_GRUPO_1));
       escribir('#listado-grupo', '2026|1', 'change');
-      expect(qa('.tabla thead th').map(t => t.textContent!.trim())).toEqual(['Persona', 'Atenciones']);
-      expect(qa('.tabla tbody tr')[0].querySelectorAll('td')).toHaveSize(1);
+      expect(qa('.tabla thead th').map(t => t.textContent!.trim())).toEqual(['Nombre completo', 'Vínculo', 'Programa', 'Atenciones']);
+      expect(qa('.tabla tbody tr')[0].querySelectorAll('td')).toHaveSize(3);
       servicio.getInscritosCurso.and.returnValue(of(LISTADO_FICTICIO));
       escribir('#listado-grupo', '', 'change');
-      expect(qa('.tabla thead th')).toHaveSize(3);
+      expect(qa('.tabla thead th')).toHaveSize(5);
     });
 
     it('celular: cada persona es una tarjeta con nombre, "vínculo · programa" y atenciones', () => {
@@ -159,10 +177,10 @@ describe('ListadoInscritosComponent (panel de inscritos)', () => {
     it('sin coincidencias lo dice y deshabilita las descargas; al borrar el texto vuelve todo', () => {
       escribir('#listado-buscar', 'zzz');
       expect(q('.estado').textContent!.trim()).toBe('Ninguna persona coincide con la búsqueda');
-      expect(qa('.acciones button').every(b => (b as HTMLButtonElement).disabled)).toBeTrue();
+      expect(qa('.pie button').every(b => (b as HTMLButtonElement).disabled)).toBeTrue();
       escribir('#listado-buscar', '');
       expect(nombres()).toHaveSize(6);
-      expect(qa('.acciones button').every(b => !(b as HTMLButtonElement).disabled)).toBeTrue();
+      expect(qa('.pie button').every(b => !(b as HTMLButtonElement).disabled)).toBeTrue();
     });
   });
 
@@ -173,7 +191,7 @@ describe('ListadoInscritosComponent (panel de inscritos)', () => {
       crear();
       expect(q('output.estado').textContent).toContain('Cargando el listado');
       expect(q('.tabla')).toBeNull();
-      expect(qa('.acciones button').every(b => (b as HTMLButtonElement).disabled)).toBeTrue();
+      expect(qa('.pie button').every(b => (b as HTMLButtonElement).disabled)).toBeTrue();
       respuesta.next(LISTADO_FICTICIO);
       detectar();
       expect(q('output.estado')).toBeNull();
@@ -189,7 +207,7 @@ describe('ListadoInscritosComponent (panel de inscritos)', () => {
         expect(aviso.textContent).toContain(texto);
         expect(!!aviso.querySelector('button')).toBe(reintentar);
         expect(q('.tabla')).toBeNull();
-        expect(qa('.acciones button').every(b => (b as HTMLButtonElement).disabled)).toBeTrue();
+        expect(qa('.pie button').every(b => (b as HTMLButtonElement).disabled)).toBeTrue();
       });
     }
 
@@ -209,8 +227,8 @@ describe('ListadoInscritosComponent (panel de inscritos)', () => {
       expect(q('.estado').textContent!.trim()).toBe('Este curso no tiene inscritos este mes');
       expect(q('.tabla')).toBeNull();
       expect(q('#listado-buscar')).toBeNull();
-      expect(qa('.acciones button')).toHaveSize(2);
-      expect(qa('.acciones button').every(b => (b as HTMLButtonElement).disabled)).toBeTrue();
+      expect(qa('.pie button')).toHaveSize(2);
+      expect(qa('.pie button').every(b => (b as HTMLButtonElement).disabled)).toBeTrue();
     });
   });
 
@@ -325,8 +343,7 @@ class AnfitrionComponent {
   constructor(private dialog: MatDialog) {}
   abrir(): void {
     this.dialog.open(ListadoInscritosComponent, {
-      data: DATOS, position: { top: '0', right: '0' }, width: '430px', maxWidth: '100vw', height: '100dvh', panelClass: 'panel-lateral',
-      ariaLabelledBy: 'titulo-inscritos', autoFocus: 'first-tabbable', restoreFocus: true,
+      data: DATOS, ...CONFIG_VENTANA_LISTADO,
     });
   }
 }
@@ -362,7 +379,7 @@ describe('Panel de inscritos dentro de un diálogo real', () => {
     fixture.detectChanges();
   };
 
-  it('es un role="dialog" modal, con nombre accesible (el título) y el panel de 430 px a la derecha', fakeAsync(() => {
+  it('es un role="dialog" modal con nombre accesible (el título) y una ventana centrada de min(920px, 94vw) y 88vh como máximo', fakeAsync(() => {
     abrir();
     tick(); flush();
     const dialogo = enDocumento('mat-dialog-container');
@@ -371,8 +388,30 @@ describe('Panel de inscritos dentro de un diálogo real', () => {
     const rotulo = dialogo.getAttribute('aria-labelledby')!;
     expect(document.getElementById(rotulo)!.textContent!.trim()).toBe('Baloncesto masculino');
     const panel = enDocumento('.cdk-overlay-pane');
-    expect(panel.classList).toContain('panel-lateral');
-    expect(panel.style.width).toBe('430px');
+    expect(panel.classList).toContain('ventana-listado');
+    expect(CONFIG_VENTANA_LISTADO.width).toBe('min(920px, 94vw)');
+    expect(CONFIG_VENTANA_LISTADO.maxHeight).toBe('88vh');
+    expect(panel.style.maxHeight).toBe('88vh');
+    expect(panel.style.right).toBe('');                     // no está pegada a un borde: el diálogo se centra
+    // La ventana de Karma puede ser más angosta que 768 px: allí corresponde la pantalla completa (0 px); en escritorio, 28 px
+    const celular = window.innerWidth < 768;
+    expect(getComputedStyle(enDocumento('.mdc-dialog__surface')).borderRadius).toBe(celular ? '0px' : '28px');
+  }));
+
+  it('el cuerpo es lo único que se desplaza: cabecera y pie siguen visibles aunque la lista sea larga', fakeAsync(() => {
+    const personas = Array.from({ length: 30 }, (_, i) => ({ nombreCompleto: `Estudiante Ficticio ${i + 1}`, vinculo: 'Estudiante', programa: 'Programa Ficticio A', grupo: 'Grupo 1', atenciones: i }));
+    TestBed.inject(ReporteMensualService).getInscritosCurso = () => of({ ...LISTADO_FICTICIO, personas });
+    abrir();
+    tick(); flush(); fixture.detectChanges();
+    // En escritorio se desplaza la tabla (.cuerpo); en celular, toda la zona central (.medio). Cabecera y pie, nunca.
+    const cuerpo = enDocumento(window.innerWidth < 768 ? '.medio' : '.cuerpo');
+    const alto = enDocumento('.cdk-overlay-pane').getBoundingClientRect().height;
+    const tope = window.innerWidth < 768 ? window.innerHeight : window.innerHeight * 0.88;
+    expect(alto).toBeLessThanOrEqual(tope + 1);
+    expect(cuerpo.scrollHeight).toBeGreaterThan(cuerpo.clientHeight);
+    expect(getComputedStyle(cuerpo).overflowY).toBe('auto');
+    expect(enDocumento('.cabecera').getBoundingClientRect().top).toBeGreaterThanOrEqual(0);
+    expect(enDocumento('.pie').getBoundingClientRect().bottom).toBeLessThanOrEqual(window.innerHeight);
   }));
 
   it('bloquea el scroll de la página mientras está abierto y lo libera al cerrar', fakeAsync(() => {

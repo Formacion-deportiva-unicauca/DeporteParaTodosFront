@@ -408,10 +408,13 @@ html .mat-mdc-menu-item:focus-visible { outline: 3px solid var(--color-terciario
 html .mat-mdc-menu-item.accion-eliminar .mat-mdc-menu-item-text,
 html .mat-mdc-menu-item.accion-eliminar .mat-icon { color: var(--color-error-texto) !important; }
 
-/* ── Panel lateral (listado de inscritos): a la derecha, ~430 px, con capa tenue; en celular, pantalla completa ── */
-html .cdk-overlay-pane.panel-lateral { max-height: 100dvh; }
-html .panel-lateral .mat-mdc-dialog-surface { border-radius: 0; box-shadow: -4px 0 16px rgba(0, 0, 0, 0.2); }
-html .panel-lateral .mat-mdc-dialog-container .mdc-dialog__surface { overflow: hidden; }
+/* ── Ventana del listado de inscritos: centrada en escritorio (esquinas de 28 px); pantalla completa en celular ── */
+html .cdk-overlay-pane.ventana-listado { max-height: 88vh; }
+html .ventana-listado .mat-mdc-dialog-container { --mdc-dialog-container-shape: var(--radio-dialogo); }
+html .ventana-listado .mat-mdc-dialog-surface { display: flex; flex-direction: column; border-radius: var(--radio-dialogo); }
+html .ventana-listado .mat-mdc-dialog-container .mdc-dialog__surface { overflow: hidden; }
 @media (max-width: 767.98px) {
-  html .cdk-overlay-pane.panel-lateral { width: 100vw !important; max-width: 100vw !important; }
+  html .cdk-overlay-pane.ventana-listado { width: 100vw !important; max-width: 100vw !important; max-height: 100dvh !important; height: 100dvh; }
+  html .ventana-listado .mat-mdc-dialog-surface { border-radius: var(--radio-ninguno); }
+  html .ventana-listado .mat-mdc-dialog-container { --mdc-dialog-container-shape: 0; }
 }

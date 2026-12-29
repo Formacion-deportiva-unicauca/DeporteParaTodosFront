@@ -38,6 +38,10 @@
   --color-neutro-texto: #454444;
   --color-neutro-hover: #f6f6f6;
   --color-sobre-primario: #ffffff;
+  --color-deshabilitado-fondo: #e0e0e0;
+  --color-deshabilitado-texto: #6b6b6b;
+  --color-borde-suave: #e3e6ef; /* separadores de filas y bordes de tarjetas */
+  --color-borde-control: #9a9aa6; /* borde de campos y selectores */
 
   /* ── Colores del Plan de Desarrollo Institucional (ilustraciones, calendarios, acentos) ── */
   --color-pdi-1: #ff6c08;

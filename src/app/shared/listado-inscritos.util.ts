@@ -1,5 +1,6 @@
 import { GrupoListadoDTO, ListadoInscritosDTO, PersonaListadoDTO, ResumenListadoDTO } from '../Models/DTOs/listado-inscritos-dto';
 import { normalizarBusqueda } from './reporte-detalle.util';
+import { nombreDePersona } from './nombre-persona.util';
 import { etiquetaMes, formatoNumero, nombrePublico } from './reporte-mensual.util';
 
 /** Reglas puras del panel "Listado de inscritos" y de sus descargas (PDF y Excel): sin Angular, sin red. */
@@ -29,9 +30,13 @@ export function textoResumen(r: ResumenListadoDTO): string {
     + ` · Hombres ${n(r.hombres)} · Mujeres ${n(r.mujeres)}`;
 }
 
-/** Debajo del nombre: "vínculo · programa" (sin programa lo dice). */
+export function programaDe(p: PersonaListadoDTO): string {
+  return p.programa?.trim() ? p.programa : SIN_PROGRAMA;
+}
+
+/** Debajo del nombre (tarjetas del celular): "vínculo · programa" (sin programa lo dice). */
 export function lineaPersona(p: PersonaListadoDTO): string {
-  return `${p.vinculo} · ${p.programa?.trim() ? p.programa : SIN_PROGRAMA}`;
+  return `${p.vinculo} · ${programaDe(p)}`;
 }
 
 /** Filtra por nombre sin distinguir mayúsculas ni tildes y respeta el orden recibido. */
@@ -93,7 +98,7 @@ export function contenidoListado(respuesta: ListadoInscritosDTO, visibles: Perso
     resumen: textoResumen(respuesta.resumen),
     busqueda: busqueda || null,
     cabecera: CABECERA_LISTADO,
-    filas: visibles.map(p => [p.nombreCompleto, p.vinculo, p.programa?.trim() ? p.programa : SIN_PROGRAMA, p.grupo ?? '—', String(p.atenciones)]),
+    filas: visibles.map(p => [nombreDePersona(p.nombreCompleto), p.vinculo, programaDe(p), p.grupo ?? '—', String(p.atenciones)]),
     aviso: AVISO_DATOS_PERSONALES,
     archivoPdf: nombreArchivo(respuesta.curso.curso, estado.grupo, estado.mes, 'pdf'),
     archivoExcel: nombreArchivo(respuesta.curso.curso, estado.grupo, estado.mes, 'xlsx'),

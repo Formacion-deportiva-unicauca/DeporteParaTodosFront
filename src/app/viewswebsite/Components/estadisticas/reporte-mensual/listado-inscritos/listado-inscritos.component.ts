@@ -8,13 +8,25 @@ import { NotificacionService } from 'src/app/shared/notificacion/notificacion.se
 import { GrupoListadoDTO, ListadoInscritosDTO, PersonaListadoDTO } from 'src/app/Models/DTOs/listado-inscritos-dto';
 import {
   AVISO_DATOS_PERSONALES, ContenidoListado, claveGrupo, contenidoListado, errorDeListado, etiquetaGrupo, filtrarPersonas, grupoDeClave,
-  lineaPersona, textoResumen,
+  lineaPersona, programaDe, textoResumen,
 } from 'src/app/shared/listado-inscritos.util';
+import { nombreDePersona } from 'src/app/shared/nombre-persona.util';
 import { fechaDeGeneracion, nombrePublico } from 'src/app/shared/reporte-mensual.util';
 import { CONFIG_INSTITUCIONAL } from 'src/app/shared/reporte-institucional.config';
 import { cargarImagenPng } from 'src/app/shared/reporte-mensual-logo';
 import { construirPdfListado } from 'src/app/shared/listado-inscritos-pdf';
 import { descargarExcel } from 'src/app/shared/listado-inscritos-excel';
+
+/** Configuración del diálogo: ventana centrada de ancho min(920px, 94vw) y alto máximo 88vh; en celular la hoja de estilos la pasa a pantalla completa. */
+export const CONFIG_VENTANA_LISTADO = {
+  width: 'min(920px, 94vw)',
+  maxWidth: '100vw',
+  maxHeight: '88vh',
+  panelClass: 'ventana-listado',
+  ariaLabelledBy: 'titulo-inscritos',
+  autoFocus: 'first-tabbable' as const,
+  restoreFocus: true,
+};
 
 /** Qué curso y qué mes mostrar: el mes del reporte YA aplicado, no el del formulario sin aplicar. */
 export interface DatosListadoInscritos {
@@ -26,7 +38,7 @@ export interface DatosListadoInscritos {
   mesClave: string;
 }
 
-/** Panel lateral "Listado de inscritos" (datos personales): vive solo en memoria y se borra al cerrarlo. */
+/** Ventana "Listado de inscritos" (datos personales): vive solo en memoria y se borra al cerrarlo. */
 @Component({
   selector: 'app-listado-inscritos',
   standalone: true,
@@ -38,7 +50,9 @@ export class ListadoInscritosComponent implements OnInit, OnDestroy {
   readonly aviso = AVISO_DATOS_PERSONALES;
   readonly etiquetaGrupo = etiquetaGrupo;
   readonly claveGrupo = claveGrupo;
-  readonly lineaPersona = lineaPersona;
+  readonly lineaPersona = (p: PersonaListadoDTO): string => lineaPersona(p);
+  readonly programaDe = programaDe;
+  readonly nombreDePersona = nombreDePersona;
   readonly nombrePublico = nombrePublico;
 
   estado: 'cargando' | 'listo' | 'error' = 'cargando';
