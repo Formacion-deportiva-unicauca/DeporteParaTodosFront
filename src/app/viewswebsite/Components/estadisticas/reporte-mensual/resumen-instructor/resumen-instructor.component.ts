@@ -5,13 +5,12 @@ import { Subscription } from 'rxjs';
 import { ReporteMensualService } from 'src/app/services/reporte-mensual.service';
 import { NotificacionService } from 'src/app/shared/notificacion/notificacion.service';
 import { FiltrosReporte } from 'src/app/Models/DTOs/reporte-mensual-dto';
-import { CifrasResumenDTO, ResumenDeporteInstructorDTO } from 'src/app/Models/DTOs/resumen-deporte-instructor-dto';
+import { CifrasResumenDTO, PorInstructorDTO, ResumenDeporteInstructorDTO } from 'src/app/Models/DTOs/resumen-deporte-instructor-dto';
 import { nombreDePersona } from 'src/app/shared/nombre-persona.util';
 import { etiquetaVinculoPlural, fechaDeGeneracion, formatoNumero } from 'src/app/shared/reporte-mensual.util';
-import { textoCursos } from 'src/app/shared/reporte-detalle.util';
 import {
-  ContenidoResumenExcel, GrupoDeporteResumen, TEXTO_VACIO_RESUMEN, agruparPorDeporte, cantidadDeVinculo, columnasDeVinculo, contenidoResumenExcel, esUnico,
-  notaClasesDeOtroInstructor, resumenVacio,
+  ContenidoResumenExcel, NOTA_ASISTENTES, TEXTO_VACIO_RESUMEN, cantidadDeVinculo, columnasDeVinculo, contenidoResumenExcel, deportesDe, esDesplegable,
+  notaClasesDeOtroInstructor, respuestaValida, resumenVacio,
 } from 'src/app/shared/resumen-instructor.util';
 import { descargarExcelResumen } from 'src/app/shared/resumen-instructor-excel';
 
@@ -43,22 +42,24 @@ export class ResumenInstructorComponent implements OnChanges, OnDestroy {
   readonly prefijo = `resumen-${++siguienteId}`;
   readonly textoVacio = TEXTO_VACIO_RESUMEN;
   readonly numero = formatoNumero;
-  readonly textoCursos = textoCursos;
   readonly etiquetaPlural = etiquetaVinculoPlural;
   readonly nombreDePersona = nombreDePersona;
-  readonly esUnico = esUnico;
+  readonly deportesDe = deportesDe;
+  readonly esDesplegable = esDesplegable;
+  readonly notaAsistentes = NOTA_ASISTENTES;
   /** La descarga real; las pruebas la reemplazan para no generar archivos. */
   descargarExcelResumen: (c: ContenidoResumenExcel) => Promise<void> = descargarExcelResumen;
 
   estado: 'cargando' | 'listo' | 'error' | 'vacio' = 'cargando';
   datos: ResumenDeporteInstructorDTO | null = null;
-  grupos: GrupoDeporteResumen[] = [];
+  instructores: PorInstructorDTO[] = [];
   columnasVinculo: string[] = [];
   nota = '';
   /** "Inscritos por": Género (por defecto) o Vínculo; independiente del de "Detalle por curso". */
   vista: 'genero' | 'vinculo' = 'genero';
   agruparFuncionarios = false;
-  colapsados = new Set<string>();
+  /** Posiciones de los instructores desplegados; por defecto todo está contraído (una fila por instructor). */
+  abiertos = new Set<number>();
   exportando = false;
 
   private peticion?: Subscription;
@@ -89,18 +90,24 @@ export class ResumenInstructorComponent implements OnChanges, OnDestroy {
       next: datos => {
         this.claveCargada = clave;
         this.claveEnCurso = '';
+        if (!respuestaValida(datos)) {
+          this.fallar();
+          return;
+        }
         this.datos = datos;
-        this.colapsados = new Set<string>();
+        this.abiertos = new Set<number>();
         this.armar();
         this.estado = resumenVacio(datos) ? 'vacio' : 'listo';
       },
-      error: () => {
-        this.claveEnCurso = '';
-        this.datos = null;
-        this.grupos = [];
-        this.estado = 'error';
-      },
+      error: () => this.fallar(),
     });
+  }
+
+  private fallar(): void {
+    this.claveEnCurso = '';
+    this.datos = null;
+    this.instructores = [];
+    this.estado = 'error';
   }
 
   get porVinculo(): boolean {
@@ -116,12 +123,17 @@ export class ResumenInstructorComponent implements OnChanges, OnDestroy {
     return this.estado === 'listo' && !this.exportando;
   }
 
-  get hayVarios(): boolean {
-    return this.grupos.some(g => !esUnico(g));
+  /** Posiciones de los instructores con más de un deporte (los únicos que se despliegan). */
+  private get desplegables(): number[] {
+    return this.instructores.flatMap((i, k) => (esDesplegable(i) ? [k] : []));
+  }
+
+  get hayDesplegables(): boolean {
+    return this.desplegables.length > 0;
   }
 
   get todoExpandido(): boolean {
-    return this.colapsados.size === 0;
+    return this.hayDesplegables && this.desplegables.every(k => this.abiertos.has(k));
   }
 
   elegirVista(vista: 'genero' | 'vinculo'): void {
@@ -138,21 +150,21 @@ export class ResumenInstructorComponent implements OnChanges, OnDestroy {
   }
 
   alternarTodo(): void {
-    this.colapsados = this.todoExpandido ? new Set(this.grupos.filter(g => !esUnico(g)).map(g => g.deporte)) : new Set<string>();
+    this.abiertos = this.todoExpandido ? new Set<number>() : new Set(this.desplegables);
   }
 
-  estaColapsado(deporte: string): boolean {
-    return this.colapsados.has(deporte);
+  estaAbierto(indice: number): boolean {
+    return this.abiertos.has(indice);
   }
 
-  alternarDeporte(deporte: string): void {
-    const nuevos = new Set(this.colapsados);
-    if (!nuevos.delete(deporte)) nuevos.add(deporte);
-    this.colapsados = nuevos;
+  alternarInstructor(indice: number): void {
+    const nuevos = new Set(this.abiertos);
+    if (!nuevos.delete(indice)) nuevos.add(indice);
+    this.abiertos = nuevos;
   }
 
-  idDeporte(indice: number, sufijo = ''): string {
-    return `${this.prefijo}-d${indice}${sufijo}`;
+  idInstructor(indice: number, sufijo = ''): string {
+    return `${this.prefijo}-i${indice}${sufijo}`;
   }
 
   async exportarExcel(): Promise<void> {
@@ -170,7 +182,7 @@ export class ResumenInstructorComponent implements OnChanges, OnDestroy {
 
   private armar(): void {
     if (!this.datos) return;
-    this.grupos = agruparPorDeporte(this.datos);
+    this.instructores = this.datos.porInstructor;
     this.columnasVinculo = columnasDeVinculo(this.datos, this.agruparFuncionarios);
     this.nota = notaClasesDeOtroInstructor(this.datos.calidad?.clasesDeOtroInstructor ?? 0);
   }
