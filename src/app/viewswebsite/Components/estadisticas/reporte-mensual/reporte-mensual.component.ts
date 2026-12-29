@@ -25,7 +25,7 @@ import { cargarImagenPng } from 'src/app/shared/reporte-mensual-logo';
 import { CONFIG_INSTITUCIONAL } from 'src/app/shared/reporte-institucional.config';
 import { COLOR_GENERO, colorDeVinculo } from 'src/app/shared/reporte-mensual-colores';
 import { AuthService } from 'src/app/services/auth.service';
-import { ListadoInscritosComponent } from './listado-inscritos/listado-inscritos.component';
+import { CONFIG_VENTANA_LISTADO, ListadoInscritosComponent } from './listado-inscritos/listado-inscritos.component';
 import { DetallePorDeporteComponent } from './detalle-por-deporte/detalle-por-deporte.component';
 import { SelectorCursoComponent } from './selector-curso/selector-curso.component';
 
@@ -219,19 +219,12 @@ export class ReporteMensualComponent implements OnInit, OnDestroy {
     this.verTabla = !this.verTabla;
   }
 
-  /** Abre el panel del curso con el mes del reporte YA aplicado (no el del formulario sin aplicar). El foco vuelve al enlace al cerrarlo. */
+  /** Abre la ventana del curso con el mes del reporte YA aplicado (no el del formulario sin aplicar). El foco vuelve al enlace al cerrarlo. */
   abrirListado(curso: CursoSeleccionado): void {
     const [anio, mes] = this.aplicados.mes.split('-').map(Number);
     this.dialog.open(ListadoInscritosComponent, {
       data: { categoria: curso.categoria, curso: curso.curso, anio, mes, mesClave: this.aplicados.mes },
-      position: { top: '0', right: '0' },
-      width: '430px',
-      maxWidth: '100vw',
-      height: '100dvh',
-      panelClass: 'panel-lateral',
-      ariaLabelledBy: 'titulo-inscritos',
-      autoFocus: 'first-tabbable',
-      restoreFocus: true,
+      ...CONFIG_VENTANA_LISTADO,
     });
   }
 
