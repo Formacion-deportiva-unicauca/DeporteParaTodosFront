@@ -15,7 +15,6 @@ import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { LISTADO_FICTICIO } from 'src/app/testing/listado-inscritos.fixture';
 import { RESUMEN_FICTICIO } from 'src/app/testing/resumen-instructor.fixture';
 import { AuthService } from 'src/app/services/auth.service';
-import { COLOR_GENERO } from 'src/app/shared/reporte-mensual-colores';
 import { NotificacionService } from 'src/app/shared/notificacion/notificacion.service';
 import { ConteoGeneroDTO, DetalleDeporteDTO, InscritosVinculoDTO, OpcionesReporteDTO, ReporteMensualDTO, TotalGeneralDTO } from 'src/app/Models/DTOs/reporte-mensual-dto';
 import { AVISO_FACULTAD, mesActual, mesInicial } from 'src/app/shared/reporte-mensual.util';
@@ -602,9 +601,10 @@ describe('ReporteMensualComponent', () => {
       servicio.getMensual.and.returnValue(of(reporte(completo)));
       crear();
       botonVista(1).click(); detectar();
+      (q('app-graficas-mes .cabecera .btn-secundario') as HTMLButtonElement).click(); detectar();   // la sección abierta sigue abierta tras la nueva consulta
       servicio.getMensual.and.returnValue(of(reporte({ ...agrupado, porVinculo: [{ vinculo: 'Estudiante', inscritos: 20, atenciones: 80 }, { vinculo: 'Funcionarios', inscritos: 10, atenciones: 30 }] })));
       q<HTMLInputElement>('app-detalle-por-deporte .agrupar input').click(); detectar();
-      expect(q('.resumen-vinculo').textContent).toContain('Funcionarios');
+      expect(q('app-graficas-mes .tarjeta:nth-child(2)').textContent).toContain('Funcionarios');
     });
   });
 
@@ -729,57 +729,40 @@ describe('ReporteMensualComponent', () => {
 
   // ── Gráficas, tabla equivalente y accesibilidad ───────────────────────────
 
-  it('cada gráfica tiene descripción para lectores de pantalla con sus cifras', () => {
+  it('las gráficas van en la misma pantalla, debajo del detalle por curso, en una sección cerrada que se abre con "Ver gráficos"', () => {
     crear();
-    const graficas = qa('.lienzo');
-    expect(graficas.length).toBe(3);
-    graficas.forEach(g => expect(g.getAttribute('role')).toBe('img'));
-    expect(graficas[1].getAttribute('aria-label')).toContain('Hombres: 400');
-    expect(graficas[1].getAttribute('aria-label')).toContain('Mujeres: 700');
-    expect(graficas[2].getAttribute('aria-label')).toContain('Estudiante: 80');
-  });
-
-  it('leyenda propia con texto (no solo color) y los valores de la dona visibles', () => {
-    crear();
-    expect(q('.leyenda').textContent).toContain('Hombres');
-    expect(q('.leyenda').textContent).toContain('Mujeres');
-    expect(q('.resumen-dona').textContent).toContain('Hombres: 400 (36,4 %)');
-    expect(q('.resumen-dona').textContent).toContain('Mujeres: 700 (63,6 %)');
-  });
-
-  it('"Ver tabla equivalente" cambia las gráficas por tablas con cantidad y porcentaje (es-CO), y "Ver gráficos" vuelve', () => {
-    crear();
-    const boton = qa('.graficas-cabecera .btn-secundario')[0] as HTMLButtonElement;
-    expect(boton.textContent).toContain('Ver tabla equivalente');
-    expect(boton.getAttribute('aria-pressed')).toBe('false');
-
-    boton.click();
-    detectar();
-
-    expect(boton.getAttribute('aria-pressed')).toBe('true');
+    const seccion = q('app-graficas-mes');
+    expect(seccion).not.toBeNull();
+    expect(q('app-detalle-por-deporte').compareDocumentPosition(seccion) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(q('#titulo-graficas').textContent).toContain('Gráficas del mes');
+    expect(qa('app-graficas-mes .tarjeta').length).toBe(0);
+    const boton = q('app-graficas-mes .cabecera .btn-secundario') as HTMLButtonElement;
     expect(boton.textContent).toContain('Ver gráficos');
-    expect(qa('.lienzo').length).toBe(0);
-    const tablas = qa('.rejilla-tablas table');
-    expect(tablas.length).toBe(2);
-    expect(tablas[0].querySelector('caption')!.textContent).toContain('Atenciones por género');
-    expect(tablas[0].textContent).toContain('Hombres');
-    expect(tablas[0].textContent).toContain('36,4 %');                   // 400 de 1.100 atenciones
-
+    expect(boton.getAttribute('aria-expanded')).toBe('false');
     boton.click();
     detectar();
-    expect(qa('.lienzo').length).toBe(3);
+    expect(boton.getAttribute('aria-expanded')).toBe('true');
+    expect(boton.textContent).toContain('Ocultar gráficos');
+    expect(qa('app-graficas-mes .tarjeta').length).toBe(3);
+    expect(qa('app-graficas-mes .dona')[0].getAttribute('aria-label')).toContain('Hombres: 400');
   });
 
-  it('la medida cambia entre atenciones e inscritos en gráficas y tablas', () => {
+  it('la medida elegida en las gráficas se conserva en el reporte (también la usa el PDF)', () => {
     crear();
-    const radios = qa('.medida input[type=radio]') as HTMLInputElement[];
-    expect(radios[0].checked).toBeTrue();
-    radios[1].dispatchEvent(new Event('change'));
+    (q('app-graficas-mes .cabecera .btn-secundario') as HTMLButtonElement).click();
     detectar();
-
+    (qa('app-graficas-mes .segmentado button')[1] as HTMLButtonElement).click();
+    detectar();
     expect(component.medida).toBe('inscritos');
-    expect(component.datosGenero).toEqual([{ name: 'Hombres', value: 13 }, { name: 'Mujeres', value: 17 }]);
-    expect(q('#titulo-graficas').textContent).toContain('Inscritos del mes');
+    expect(q('app-graficas-mes .dona').getAttribute('aria-label')).toContain('Hombres: 13');
+  });
+
+  it('el estado de las gráficas no se guarda en el navegador', () => {
+    const guardar = spyOn(Storage.prototype, 'setItem');
+    crear();
+    (q('app-graficas-mes .cabecera .btn-secundario') as HTMLButtonElement).click();
+    detectar();
+    expect(guardar).not.toHaveBeenCalled();
   });
 
   it('la tabla de detalle tiene encabezados con alcance y el color no es lo único que distingue a hombres y mujeres', () => {
@@ -807,26 +790,6 @@ describe('ReporteMensualComponent', () => {
     expect(ayudas.length).toBe(4);
     expect(ayudas[1]).toContain('Asistencias presentes');
     ayudas.forEach(a => expect(a.length).toBeGreaterThan(20));
-  });
-
-  it('colores fijos por categoría, los del manual, y porcentajes del vínculo con un decimal', () => {
-    crear();
-    expect(component.coloresGenero).toEqual([{ name: 'Hombres', value: COLOR_GENERO['Hombres'] }, { name: 'Mujeres', value: COLOR_GENERO['Mujeres'] }]);
-    expect(component.coloresVinculo).toEqual([{ name: 'Estudiante', value: '#001282' }, { name: 'Docente', value: '#04B2B5' }]);
-    // Docente (teal) no comparte color con Hombres (azul), tampoco en lo que se pinta.
-    const muestras = qa('.resumen-vinculo .muestra').map(m => getComputedStyle(m).backgroundColor);
-    expect(muestras[1]).toBe('rgb(4, 178, 181)');
-    expect(getComputedStyle(q('.leyenda .muestra.hombres')).backgroundColor).toBe('rgb(0, 81, 198)');
-    expect(q('.resumen-vinculo').textContent).toContain('Estudiante: 80 (7,3 %)');
-  });
-
-  it('si la medida elegida no tiene datos, lo dice en lugar de dibujar gráficas vacías', () => {
-    const totales = { ...reporte().totales!, atencionesHombres: 0, atencionesMujeres: 0, atencionesTotal: 0 };
-    servicio.getMensual.and.returnValue(of(reporte({ totales })));
-    crear();
-    expect(q('.medida-vacia').textContent).toContain('No hay atenciones en este mes');
-    expect(q('.medida-vacia').textContent).toContain('Cambie a Inscritos');
-    expect(qa('.lienzo').length).toBe(0);
   });
 
   // ── Resumen por deporte e instructor ──────────────────────────────────────

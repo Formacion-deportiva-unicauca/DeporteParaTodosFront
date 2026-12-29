@@ -1,0 +1,175 @@
+import { PorVinculoDTO, ReporteMensualDTO } from '../Models/DTOs/reporte-mensual-dto';
+import { Medida, formatoNumero, valorDeFila } from './reporte-mensual.util';
+
+/**
+ * Datos de las gráficas del mes (funciones puras, sin Angular). Solo presentación: todo sale de las cifras que ya trae el reporte.
+ * Los colores son los tokens de src/styles/tokens.css; el naranja es del error y nunca se usa para datos.
+ */
+
+/** Hombres: color primario. Mujeres: color terciario. Se usan igual en todas las gráficas y leyendas con género. */
+export const COLOR_GENERO_PANTALLA: Record<string, string> = {
+  Hombres: 'var(--color-primario)',
+  Mujeres: 'var(--color-terciario)',
+};
+
+/**
+ * Cuatro vínculos con luminosidad distinta entre sí y contraste mínimo de 3:1 contra el blanco
+ * (primario 17,6:1; secundario 8,5:1; terciario 4,8:1; accesibilidad 4,0:1). "Funcionarios" (agrupado) toma el color de Contratista.
+ */
+export const COLOR_VINCULO_PANTALLA: Record<string, string> = {
+  Estudiante: 'var(--color-primario)',
+  Docente: 'var(--color-secundario)',
+  Administrativo: 'var(--color-terciario)',
+  Contratista: 'var(--color-accesibilidad)',
+  Funcionarios: 'var(--color-accesibilidad)',
+};
+const COLOR_SIN_VINCULO = 'var(--color-neutro-texto)';
+
+export function colorDeVinculoPantalla(nombre: string): string {
+  return COLOR_VINCULO_PANTALLA[nombre] ?? COLOR_SIN_VINCULO;
+}
+
+export const MAXIMO_CURSOS = 10;
+
+/** Frase bajo el selector: qué significa la opción elegida. */
+export function fraseDeMedida(medida: Medida): string {
+  return medida === 'atenciones'
+    ? 'Atenciones: cada vez que una persona asistió a una clase en el mes.'
+    : 'Inscritos: personas matriculadas en algún curso este mes.';
+}
+
+export function tituloDeCursos(medida: Medida): string {
+  return medida === 'atenciones' ? '¿Qué cursos tienen más atenciones?' : '¿Qué cursos tienen más inscritos?';
+}
+
+/**
+ * Porcentajes enteros que suman exactamente 100 (método del resto mayor). Con total 0 todos son 0.
+ * Un valor con cantidad mayor que 0 puede quedar en 0 % si es muy pequeño; la cifra de la leyenda sigue diciendo cuántos son.
+ */
+export function porcentajesQueSuman100(valores: number[]): number[] {
+  const total = valores.reduce((a, v) => a + v, 0);
+  if (total <= 0) return valores.map(() => 0);
+  const exactos = valores.map(v => (v / total) * 100);
+  const base = exactos.map(Math.floor);
+  let faltan = 100 - base.reduce((a, v) => a + v, 0);
+  const orden = exactos.map((e, i) => ({ i, resto: e - base[i] })).sort((a, b) => b.resto - a.resto || a.i - b.i);
+  for (const o of orden) {
+    if (faltan-- <= 0) break;
+    base[o.i]++;
+  }
+  return base;
+}
+
+export interface RebanadaDona {
+  nombre: string;
+  valor: number;
+  porcentaje: number;
+  color: string;
+  /** Fracción del círculo (0 a 1) que ocupa y dónde empieza: la dona se dibuja con ellas. */
+  fraccion: number;
+  inicio: number;
+  /** "Hombres · 105 · 59 %" */
+  texto: string;
+}
+
+export interface DatosDona {
+  total: number;
+  rebanadas: RebanadaDona[];
+  /** Resumen para lectores de pantalla (aria-label). */
+  resumen: string;
+}
+
+function construirDona(items: { nombre: string; valor: number; color: string }[]): DatosDona {
+  const total = items.reduce((a, i) => a + i.valor, 0);
+  const pct = porcentajesQueSuman100(items.map(i => i.valor));
+  let inicio = 0;
+  const rebanadas = items.map((it, k) => {
+    const fraccion = total > 0 ? it.valor / total : 0;
+    const r: RebanadaDona = {
+      nombre: it.nombre, valor: it.valor, porcentaje: pct[k], color: it.color, fraccion, inicio,
+      texto: `${it.nombre} · ${formatoNumero(it.valor)} · ${pct[k]} %`,
+    };
+    inicio += fraccion;
+    return r;
+  });
+  return { total, rebanadas, resumen: rebanadas.map(r => `${r.nombre}: ${formatoNumero(r.valor)} (${r.porcentaje} %)`).join('; ') };
+}
+
+/** Dona de género: Hombres y Mujeres de la medida elegida. */
+export function donaGenero(reporte: ReporteMensualDTO, medida: Medida): DatosDona {
+  const t = reporte.totales;
+  const h = (medida === 'atenciones' ? t?.atencionesHombres : t?.inscritosHombres) ?? 0;
+  const m = (medida === 'atenciones' ? t?.atencionesMujeres : t?.inscritosMujeres) ?? 0;
+  return construirDona([
+    { nombre: 'Hombres', valor: h, color: COLOR_GENERO_PANTALLA['Hombres'] },
+    { nombre: 'Mujeres', valor: m, color: COLOR_GENERO_PANTALLA['Mujeres'] },
+  ]);
+}
+
+/** Vínculos que se muestran siempre (aunque valgan 0): los cuatro, o Estudiante y Funcionarios si se agrupa. */
+export function vinculosEsperados(agruparFuncionarios: boolean): string[] {
+  return agruparFuncionarios ? ['Estudiante', 'Funcionarios'] : ['Estudiante', 'Docente', 'Administrativo', 'Contratista'];
+}
+
+/** Dona de vínculo: las categorías esperadas aparecen con 0 si el reporte no las trae; las demás (p. ej. "Sin vínculo") se agregan al final. */
+export function donaVinculo(porVinculo: PorVinculoDTO[], medida: Medida, agruparFuncionarios: boolean): DatosDona {
+  const valor = (v: PorVinculoDTO): number => (medida === 'atenciones' ? v.atenciones : v.inscritos);
+  const esperados = vinculosEsperados(agruparFuncionarios);
+  const items = esperados.map(nombre => ({ nombre, valor: porVinculo.filter(v => v.vinculo === nombre).reduce((a, v) => a + valor(v), 0) }));
+  const extras = porVinculo.filter(v => !esperados.includes(v.vinculo)).map(v => ({ nombre: v.vinculo, valor: valor(v) }));
+  return construirDona([...items, ...extras].map(i => ({ ...i, color: colorDeVinculoPantalla(i.nombre) })));
+}
+
+export interface BarraCurso {
+  curso: string;
+  categoria: string;
+  hombres: number;
+  mujeres: number;
+  total: number;
+  /** Largo de la barra respecto a la más larga (0 a 1) y de cada segmento respecto a la barra (0 a 1). */
+  fraccion: number;
+  fraccionHombres: number;
+  fraccionMujeres: number;
+  /** Número dentro del segmento solo si cabe. */
+  numeroHombres: boolean;
+  numeroMujeres: boolean;
+  etiqueta: string;
+}
+
+export interface DatosCursos {
+  barras: BarraCurso[];
+  /** Cuántos cursos tienen datos en la medida elegida. */
+  cursosConDatos: number;
+  /** Nota bajo la gráfica cuando hay más de 10 cursos; vacía si no. */
+  nota: string;
+  resumen: string;
+}
+
+/** ¿Cabe el número dentro de un segmento? Aproximación por ancho relativo y cantidad de dígitos (la pista mide al menos ~200 px). */
+function cabe(valor: number, fraccionDeLaPista: number): boolean {
+  return valor > 0 && fraccionDeLaPista >= 0.05 + 0.04 * String(valor).length;
+}
+
+/** Top 10 de cursos por la medida elegida, de mayor a menor (empates por nombre); una barra por curso, sin agrupar "Otros". */
+export function topCursos(reporte: ReporteMensualDTO, medida: Medida, maximo = MAXIMO_CURSOS): DatosCursos {
+  const con = reporte.filas
+    .map(f => ({ f, v: valorDeFila(f, medida) }))
+    .filter(x => x.v.total > 0)
+    .sort((a, b) => b.v.total - a.v.total || a.f.curso.localeCompare(b.f.curso, 'es'));
+  const tope = con[0]?.v.total ?? 0;
+  const barras: BarraCurso[] = con.slice(0, maximo).map(({ f, v }) => {
+    const fraccion = tope > 0 ? v.total / tope : 0;
+    const fh = v.total > 0 ? v.hombres / v.total : 0;
+    const fm = v.total > 0 ? v.mujeres / v.total : 0;
+    return {
+      curso: f.curso, categoria: f.modalidad, hombres: v.hombres, mujeres: v.mujeres, total: v.total, fraccion, fraccionHombres: fh, fraccionMujeres: fm,
+      numeroHombres: cabe(v.hombres, fraccion * fh), numeroMujeres: cabe(v.mujeres, fraccion * fm),
+      etiqueta: `${f.curso}: ${formatoNumero(v.total)} (hombres ${formatoNumero(v.hombres)}, mujeres ${formatoNumero(v.mujeres)})`,
+    };
+  });
+  const palabra = medida === 'atenciones' ? 'atenciones' : 'inscritos';
+  const nota = con.length > maximo
+    ? `Mostrando los ${maximo} con más ${palabra} de ${formatoNumero(con.length)} cursos. Use los filtros de Deporte o Categoría, o la tabla Detalle por curso, para ver los demás.`
+    : '';
+  return { barras, cursosConDatos: con.length, nota, resumen: barras.map(b => b.etiqueta).join('; ') };
+}

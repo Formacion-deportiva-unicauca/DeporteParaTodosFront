@@ -200,100 +200,15 @@
         </div>
       </section>
 
-      <!-- Gráficas y su tabla equivalente -->
-      <section class="graficas" aria-labelledby="titulo-graficas">
-        <div class="graficas-cabecera">
-          <h2 id="titulo-graficas" class="titulo-seccion">{{ medida === 'atenciones' ? 'Atenciones' : 'Inscritos' }} del mes</h2>
-          <fieldset class="medida">
-            <legend class="solo-lectores">Medida</legend>
-            <label class="casilla-etiqueta"><input type="radio" name="medida" class="casilla" [checked]="medida === 'atenciones'" (change)="cambiarMedida('atenciones')" /> Atenciones</label>
-            <label class="casilla-etiqueta"><input type="radio" name="medida" class="casilla" [checked]="medida === 'inscritos'" (change)="cambiarMedida('inscritos')" /> Inscritos</label>
-          </fieldset>
-          <button type="button" class="btn-secundario" (click)="alternarTabla()" [attr.aria-pressed]="verTabla">
-            <mat-icon aria-hidden="true">{{ verTabla ? 'bar_chart' : 'table_chart' }}</mat-icon>
-            {{ verTabla ? 'Ver gráficos' : 'Ver tabla equivalente' }}
-          </button>
-        </div>
-
-        <p class="vacio medida-vacia" role="status" *ngIf="!verTabla && totalMedida === 0">
-          <mat-icon aria-hidden="true" fontSet="material-icons-outlined">bar_chart</mat-icon>
-          No hay {{ textoMedida }} en este mes con los filtros actuales; no hay nada que graficar.
-          {{ medida === 'atenciones' ? 'Cambie a Inscritos para ver las inscripciones.' : 'Cambie a Atenciones para ver las asistencias.' }}
-        </p>
-
-        <ul class="leyenda" *ngIf="!verTabla && totalMedida > 0" aria-label="Colores de las gráficas por género">
-          <li><span class="muestra hombres" aria-hidden="true"></span>Hombres</li>
-          <li><span class="muestra mujeres" aria-hidden="true"></span>Mujeres</li>
-        </ul>
-
-        <div class="rejilla-graficas" *ngIf="!verTabla && totalMedida > 0">
-          <figure class="grafica grafica-ancha">
-            <figcaption>Por curso, hombres y mujeres</figcaption>
-            <div class="lienzo" [style.height.px]="alturaGraficaCursos" role="img" [attr.aria-label]="'Gráfica de ' + textoMedida + ' por curso. Los mismos datos están en la tabla de detalle.'">
-              <ngx-charts-bar-horizontal-2d [results]="datosCurso" [scheme]="esquemaGenero" [customColors]="coloresGenero" [xAxis]="true" [yAxis]="true"
-                [legend]="false" [trimYAxisTicks]="false" [showDataLabel]="true" [dataLabelFormatting]="numero" [xAxisTickFormatting]="numero"
-                [animations]="false" [roundEdges]="false">
-              </ngx-charts-bar-horizontal-2d>
-            </div>
-          </figure>
-          <figure class="grafica">
-            <figcaption>Por género</figcaption>
-            <div class="lienzo" [style.height.px]="280" role="img" [attr.aria-label]="'Gráfica por género. ' + resumen(datosGenero)">
-              <ngx-charts-pie-chart [results]="datosGenero" [scheme]="esquemaGenero" [customColors]="coloresGenero" [doughnut]="true" [labels]="false"
-                [legend]="false" [animations]="false">
-              </ngx-charts-pie-chart>
-            </div>
-            <ul class="resumen-dona">
-              <li *ngFor="let g of datosGenero"><span class="muestra" aria-hidden="true" [style.background]="colorGenero(g.name)"></span>{{ g.name }}: {{ numero(g.value) }} ({{ porcentaje(g.value, totalMedida) }})</li>
-            </ul>
-          </figure>
-          <figure class="grafica">
-            <figcaption>Por vínculo</figcaption>
-            <div class="lienzo" [style.height.px]="280" role="img" [attr.aria-label]="'Gráfica por vínculo. ' + resumen(datosVinculo)">
-              <ngx-charts-bar-horizontal [results]="datosVinculo" [scheme]="esquemaVinculo" [customColors]="coloresVinculo" [xAxis]="true" [yAxis]="true"
-                [showDataLabel]="true" [dataLabelFormatting]="numero" [xAxisTickFormatting]="numero" [trimYAxisTicks]="false" [animations]="false" [roundEdges]="false">
-              </ngx-charts-bar-horizontal>
-            </div>
-            <ul class="resumen-dona resumen-vinculo">
-              <li *ngFor="let v of datosVinculo"><span class="muestra" aria-hidden="true" [style.background]="colorVinculo(v.name)"></span>{{ v.name }}: {{ numero(v.value) }} ({{ porcentaje(v.value, totalMedida) }})</li>
-            </ul>
-          </figure>
-        </div>
-
-        <!-- Tabla equivalente de las gráficas de género y vínculo -->
-        <div class="rejilla-tablas" *ngIf="verTabla">
-          <div class="tabla-container">
-            <table class="tabla-reporte">
-              <caption>{{ medida === 'atenciones' ? 'Atenciones' : 'Inscritos' }} por género</caption>
-              <thead><tr><th scope="col">Género</th><th scope="col" class="num">Cantidad</th><th scope="col" class="num">Porcentaje</th></tr></thead>
-              <tbody>
-                <tr *ngFor="let g of datosGenero">
-                  <th scope="row">{{ g.name }}</th><td class="num">{{ numero(g.value) }}</td>
-                  <td class="num">{{ porcentaje(g.value, totalMedida) }}</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-          <div class="tabla-container">
-            <table class="tabla-reporte">
-              <caption>{{ medida === 'atenciones' ? 'Atenciones' : 'Inscritos' }} por vínculo</caption>
-              <thead><tr><th scope="col">Vínculo</th><th scope="col" class="num">Cantidad</th><th scope="col" class="num">Porcentaje</th></tr></thead>
-              <tbody>
-                <tr *ngFor="let v of datosVinculo">
-                  <th scope="row">{{ v.name }}</th><td class="num">{{ numero(v.value) }}</td>
-                  <td class="num">{{ porcentaje(v.value, totalMedida) }}</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </section>
-
       <!-- Detalle por curso -->
       <app-detalle-por-deporte [detalle]="reporte.detallePorDeporte" [total]="reporte.totalGeneral"
         [vista]="vistaInscritos" (vistaChange)="cambiarVistaInscritos($event)"
         [agruparFuncionarios]="agruparFuncionarios" (agruparChange)="cambiarAgrupacion($event)"
         (verEstudiantes)="abrirListado($event)"></app-detalle-por-deporte>
+
+      <!-- Gráficas del mes: cerradas al entrar, debajo de las tablas -->
+      <app-graficas-mes [reporte]="reporte" [agruparFuncionarios]="agruparFuncionarios" [medida]="medida" (medidaChange)="cambiarMedida($event)"
+        [abierta]="graficasAbiertas" (abiertaChange)="graficasAbiertas = $event" [verTabla]="graficasComoTabla" (verTablaChange)="graficasComoTabla = $event"></app-graficas-mes>
 
       <details class="como-se-calcula">
         <summary>¿Cómo se calcula?</summary>

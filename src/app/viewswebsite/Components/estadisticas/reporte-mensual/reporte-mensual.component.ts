@@ -4,7 +4,6 @@ import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { NavigationEnd, Router, RouterLink } from '@angular/router';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
-import { Color, NgxChartsModule, ScaleType } from '@swimlane/ngx-charts';
 import { EMPTY, Subscription, catchError, distinctUntilChanged, filter, map, of, switchMap } from 'rxjs';
 import { SidenavComponent } from 'src/app/viewswebsite/pages/sidenav/sidenav.component';
 import { EsqueletoComponent } from 'src/app/shared/esqueleto/esqueleto.component';
@@ -14,19 +13,19 @@ import { CatalogoService } from 'src/app/services/catalogo.service';
 import { NotificacionService } from 'src/app/shared/notificacion/notificacion.service';
 import { ConsultaOpciones, CursoOpcionDTO, CursoSeleccionado, FiltrosReporte, OpcionesReporteDTO, ReporteMensualDTO } from 'src/app/Models/DTOs/reporte-mensual-dto';
 import {
-  AVISO_FACULTAD, DEFINICIONES, EstadoVistaReporte, Medida, datosBarrasPorCurso, datosBarrasPorVinculo, datosDonaGenero,
-  estadoDelReporte, etiquetaDirigidoA, fechaDeGeneracion, filtrosAvanzadosActivos, filtrosEnTexto, filtrosVacios, formatoNumero, formatoPorcentaje,
-  hayFiltros, mesInicial, mesesDisponibles, resumenGrafica,
+  AVISO_FACULTAD, DEFINICIONES, EstadoVistaReporte, Medida,
+  estadoDelReporte, etiquetaDirigidoA, fechaDeGeneracion, filtrosAvanzadosActivos, filtrosEnTexto, filtrosVacios, formatoNumero,
+  hayFiltros, mesInicial, mesesDisponibles,
 } from 'src/app/shared/reporte-mensual.util';
 import { cursoEnLista } from 'src/app/shared/reporte-detalle.util';
 import { contenidoExportable } from 'src/app/shared/reporte-mensual-exportar.util';
 import { construirPdf } from 'src/app/shared/reporte-mensual-pdf';
 import { cargarImagenPng } from 'src/app/shared/reporte-mensual-logo';
 import { CONFIG_INSTITUCIONAL } from 'src/app/shared/reporte-institucional.config';
-import { COLOR_GENERO, colorDeVinculo } from 'src/app/shared/reporte-mensual-colores';
 import { AuthService } from 'src/app/services/auth.service';
 import { CONFIG_VENTANA_LISTADO, ListadoInscritosComponent } from './listado-inscritos/listado-inscritos.component';
 import { DetallePorDeporteComponent } from './detalle-por-deporte/detalle-por-deporte.component';
+import { GraficasMesComponent } from './graficas-mes/graficas-mes.component';
 import { ResumenInstructorComponent } from './resumen-instructor/resumen-instructor.component';
 import { SelectorCursoComponent } from './selector-curso/selector-curso.component';
 
@@ -37,8 +36,8 @@ import { SelectorCursoComponent } from './selector-curso/selector-curso.componen
 @Component({
   selector: 'app-reporte-mensual',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, RouterLink, MatIconModule, NgxChartsModule, SidenavComponent, EsqueletoComponent,
-    DetallePorDeporteComponent, ResumenInstructorComponent, SelectorCursoComponent, MatDialogModule],
+  imports: [CommonModule, ReactiveFormsModule, RouterLink, MatIconModule, SidenavComponent, EsqueletoComponent,
+    DetallePorDeporteComponent, GraficasMesComponent, ResumenInstructorComponent, SelectorCursoComponent, MatDialogModule],
   templateUrl: './reporte-mensual.component.html',
   styleUrls: ['./reporte-mensual.component.css'],
 })
@@ -53,12 +52,6 @@ export class ReporteMensualComponent implements OnInit, OnDestroy {
   resumenActivado = false;
   readonly avisoFacultad = AVISO_FACULTAD;
   readonly definiciones = DEFINICIONES;
-  /** Colores fijos por categoría (los mismos del PDF); además cada barra lleva su valor y hay una tabla equivalente. */
-  readonly coloresGenero = Object.entries(COLOR_GENERO).map(([name, value]) => ({ name, value }));
-  coloresVinculo: { name: string; value: string }[] = [];
-  readonly esquemaGenero: Color = { name: 'genero', selectable: true, group: ScaleType.Ordinal, domain: Object.values(COLOR_GENERO) };
-  readonly esquemaVinculo: Color = { name: 'vinculo', selectable: true, group: ScaleType.Ordinal, domain: [COLOR_GENERO['Hombres']] };
-
   estado: EstadoVistaReporte = 'cargando';
   perfil = '';
   opciones: OpcionesReporteDTO | null = null;
@@ -69,7 +62,9 @@ export class ReporteMensualComponent implements OnInit, OnDestroy {
   /** Filtros con los que se pide el resumen por instructor: un objeto nuevo en cada "Aplicar" (no cambia al agrupar funcionarios). */
   filtrosResumen: FiltrosReporte | null = null;
   medida: Medida = 'atenciones';
-  verTabla = false;
+  /** Estado de la sección de gráficas (solo en memoria): vive aquí porque se vuelve a dibujar con cada consulta. */
+  graficasAbiertas = false;
+  graficasComoTabla = false;
   exportando = false;
   /** "Más filtros" (género, facultad y vínculo) empieza cerrado. */
   masFiltrosAbierto = false;
@@ -79,11 +74,6 @@ export class ReporteMensualComponent implements OnInit, OnDestroy {
   programas: string[] = [];
   cargandoProgramas = false;
   errorProgramas = false;
-
-  datosCurso: { name: string; series: { name: string; value: number }[] }[] = [];
-  datosGenero: { name: string; value: number }[] = [];
-  datosVinculo: { name: string; value: number }[] = [];
-  alturaGraficaCursos = 280;
 
   readonly formulario: FormGroup;
   private suscripcion?: Subscription;
@@ -204,7 +194,6 @@ export class ReporteMensualComponent implements OnInit, OnDestroy {
       next: reporte => {
         this.reporte = reporte;
         this.estado = estadoDelReporte(reporte, f);
-        this.actualizarGraficas();
       },
       error: err => this.fallo(err),
     });
@@ -227,11 +216,6 @@ export class ReporteMensualComponent implements OnInit, OnDestroy {
 
   cambiarMedida(medida: Medida): void {
     this.medida = medida;
-    this.actualizarGraficas();
-  }
-
-  alternarTabla(): void {
-    this.verTabla = !this.verTabla;
   }
 
   /** Abre la ventana del curso con el mes del reporte YA aplicado (no el del formulario sin aplicar). El foco vuelve al enlace al cerrarlo. */
@@ -252,15 +236,6 @@ export class ReporteMensualComponent implements OnInit, OnDestroy {
 
   readonly numero = formatoNumero;
   readonly dirigidoA = etiquetaDirigidoA;
-  readonly resumen = resumenGrafica;
-
-  porcentaje(parte: number, total: number): string {
-    return formatoPorcentaje(parte, total);
-  }
-
-  get textoMedida(): string {
-    return this.medida === 'atenciones' ? 'atenciones' : 'inscritos';
-  }
 
   get hayCalidad(): boolean {
     const c = this.reporte?.calidad;
@@ -346,25 +321,6 @@ export class ReporteMensualComponent implements OnInit, OnDestroy {
   private consultaDeOpciones(mes: string, disciplina: string, categoria: string): ConsultaOpciones {
     const [anio, m] = mes.split('-').map(Number);
     return { anio, mes: m, disciplina: disciplina || undefined, categoria: categoria || undefined };
-  }
-
-  /** Los datos de las gráficas se calculan una vez por reporte o medida: ngx-charts vuelve a dibujar si recibe un arreglo nuevo. */
-  private actualizarGraficas(): void {
-    if (!this.reporte) return;
-    this.datosCurso = datosBarrasPorCurso(this.reporte, this.medida);
-    this.datosGenero = datosDonaGenero(this.reporte, this.medida);
-    this.datosVinculo = datosBarrasPorVinculo(this.reporte, this.medida);
-    this.coloresVinculo = this.datosVinculo.map(v => ({ name: v.name, value: colorDeVinculo(v.name) }));
-    this.alturaGraficaCursos = Math.max(280, this.datosCurso.length * 72 + 110);
-  }
-
-  readonly colorVinculo = colorDeVinculo;
-  readonly colorGenero = (nombre: string): string => COLOR_GENERO[nombre];
-
-  /** Total de la medida elegida (atenciones o inscritos): base de los porcentajes. */
-  get totalMedida(): number {
-    const t = this.reporte?.totales;
-    return (this.medida === 'atenciones' ? t?.atencionesTotal : t?.inscritosTotal) ?? 0;
   }
 
   private fallo(err: { status?: number }): void {
