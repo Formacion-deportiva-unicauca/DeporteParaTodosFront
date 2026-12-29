@@ -1,8 +1,8 @@
-import { INSTRUCTOR_UNICO, INSTRUCTOR_VARIOS, RESUMEN_FICTICIO, RESUMEN_FORMATO_ANTERIOR, RESUMEN_VACIO } from '../testing/resumen-instructor.fixture';
+import { INSTRUCTOR_MUCHOS, INSTRUCTOR_UNICO, INSTRUCTOR_VARIOS, RESUMEN_FICTICIO, RESUMEN_FORMATO_ANTERIOR, RESUMEN_VACIO } from '../testing/resumen-instructor.fixture';
 import { filtrosVacios } from './reporte-mensual.util';
 import {
-  cantidadDeVinculo, columnasDeVinculo, contenidoResumenExcel, deportesDe, esDesplegable, inscritosPorVinculo, notaClasesDeOtroInstructor,
-  respuestaValida, resumenVacio,
+  MAXIMO_DEPORTES_VISIBLES, NOTA_CURSOS_OFERTADOS, cantidadDeVinculo, columnasDeVinculo, contenidoResumenExcel, deportesDe, esDesplegable, inscritosPorVinculo, notaClasesDeOtroInstructor,
+  nombreAccesibleInstructor, respuestaValida, resumenVacio, textoDeportes,
 } from './resumen-instructor.util';
 
 describe('resumen-instructor.util', () => {
@@ -112,5 +112,27 @@ describe('resumen-instructor.util', () => {
       expect(c.vinculos).toEqual(['ESTUDIANTES', 'FUNCIONARIOS']);
       expect(c.filas[0].slice(3, 9)).toEqual([3, 8, 5, 3, 5, 3]);
     });
+  });
+
+  describe('lista de deportes larga', () => {
+    it('con más de 4 deportes muestra "N deportes" contraída y la lista completa al desplegar', () => {
+      expect(MAXIMO_DEPORTES_VISIBLES).toBe(4);
+      expect(textoDeportes(INSTRUCTOR_MUCHOS)).toBe('5 deportes');
+      expect(textoDeportes(INSTRUCTOR_MUCHOS, true)).toBe('Ajedrez, Atletismo, Baloncesto, Natación, Tenis');
+    });
+
+    it('con 4 o menos muestra la lista como siempre', () => {
+      expect(textoDeportes({ ...INSTRUCTOR_MUCHOS, deportes: INSTRUCTOR_MUCHOS.deportes.slice(0, 4) })).toBe('Ajedrez, Atletismo, Baloncesto, Natación');
+      expect(textoDeportes(INSTRUCTOR_VARIOS)).toBe('Ajedrez, Baloncesto');
+    });
+
+    it('el nombre accesible lleva la lista completa solo cuando la visible está resumida', () => {
+      expect(nombreAccesibleInstructor('Instructor Ficticio Tres', INSTRUCTOR_MUCHOS)).toBe('Instructor Ficticio Tres, 5 deportes: Ajedrez, Atletismo, Baloncesto, Natación, Tenis');
+      expect(nombreAccesibleInstructor('Instructor Ficticio Uno', INSTRUCTOR_VARIOS)).toBeNull();
+    });
+  });
+
+  it('la nota de cursos ofertados', () => {
+    expect(NOTA_CURSOS_OFERTADOS).toBe('Cursos ofertados incluye los cursos del mes sin inscritos; «Detalle por curso» muestra solo los que tuvieron actividad.');
   });
 });

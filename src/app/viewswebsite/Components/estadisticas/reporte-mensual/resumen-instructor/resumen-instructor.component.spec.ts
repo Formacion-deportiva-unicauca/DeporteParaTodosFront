@@ -6,7 +6,7 @@ import { NotificacionService } from 'src/app/shared/notificacion/notificacion.se
 import { ResumenDeporteInstructorDTO } from 'src/app/Models/DTOs/resumen-deporte-instructor-dto';
 import { FiltrosReporte } from 'src/app/Models/DTOs/reporte-mensual-dto';
 import { filtrosVacios } from 'src/app/shared/reporte-mensual.util';
-import { RESUMEN_FICTICIO, RESUMEN_FORMATO_ANTERIOR, RESUMEN_UNICO, RESUMEN_VACIO } from 'src/app/testing/resumen-instructor.fixture';
+import { RESUMEN_FICTICIO, RESUMEN_FORMATO_ANTERIOR, RESUMEN_MUCHOS, RESUMEN_UNICO, RESUMEN_VACIO } from 'src/app/testing/resumen-instructor.fixture';
 
 const FILTROS: FiltrosReporte = { ...filtrosVacios('2026-11'), disciplina: 'Baloncesto' };
 
@@ -230,7 +230,7 @@ describe('ResumenInstructorComponent', () => {
       crear();
       expect(q('.cabecera .enlace')).toBeNull();
       expect(qa('.tabla tbody tr')).toHaveSize(1);
-      expect(qa('.nota').map(texto)).toHaveSize(1);                              // solo la nota de asistentes: 0 clases de otro instructor
+      expect(qa('.nota').map(texto)).toHaveSize(2);                              // asistentes y cursos ofertados: 0 clases de otro instructor
     });
   });
 
@@ -354,6 +354,38 @@ describe('ResumenInstructorComponent', () => {
       await component.exportarExcel();
       expect(notificaciones.error).toHaveBeenCalled();
       expect(component.exportando).toBeFalse();
+    });
+  });
+
+  describe('notas y lista larga de deportes', () => {
+    it('bajo la tabla va la nota de cursos ofertados', () => {
+      crear();
+      const notas = qa('.nota').map(texto);
+      expect(notas).toContain('Cursos ofertados incluye los cursos del mes sin inscritos; «Detalle por curso» muestra solo los que tuvieron actividad.');
+    });
+
+    it('con más de 4 deportes la primera columna dice "N deportes" y con 4 muestra la lista', () => {
+      servicio.getResumenDeporteInstructor.and.returnValue(of(RESUMEN_MUCHOS));
+      crear();
+      const grises = qa('.vista-tabla .fila-instructor .deporte-gris').map(texto);
+      expect(grises).toEqual(['5 deportes', 'Ajedrez, Atletismo, Baloncesto, Natación']);
+    });
+
+    it('al desplegar la fila aparece la lista completa, y el nombre accesible la lleva siempre', () => {
+      servicio.getResumenDeporteInstructor.and.returnValue(of(RESUMEN_MUCHOS));
+      crear();
+      const boton = q<HTMLButtonElement>('.vista-tabla .boton-instructor');
+      expect(boton.getAttribute('aria-label')).toBe('Instructor Ficticio Tres, 5 deportes: Ajedrez, Atletismo, Baloncesto, Natación, Tenis');
+      boton.click();
+      detectar();
+      expect(texto(q('.vista-tabla .fila-instructor .deporte-gris'))).toBe('Ajedrez, Atletismo, Baloncesto, Natación, Tenis');
+      expect(qa('.vista-tabla .fila-desglose')).toHaveSize(5);
+    });
+
+    it('el celular también resume la lista larga', () => {
+      servicio.getResumenDeporteInstructor.and.returnValue(of(RESUMEN_MUCHOS));
+      crear();
+      expect(texto(q('.vista-tarjetas .tarjeta-instructor .deporte-gris'))).toBe('5 deportes');
     });
   });
 });

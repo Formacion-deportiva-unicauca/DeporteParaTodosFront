@@ -36,6 +36,14 @@ export const SIN_INSTRUCTOR: PorInstructorDTO = {
   ],
 };
 
+const MUCHOS = 'Instructor Ficticio Tres';
+const DEPORTES_MUCHOS = ['Ajedrez', 'Atletismo', 'Baloncesto', 'Natación', 'Tenis'];
+/** Cinco deportes: la primera columna muestra "5 deportes" en lugar de la lista. */
+export const INSTRUCTOR_MUCHOS: PorInstructorDTO = {
+  instructor: MUCHOS, cursosOfertados: 5, inscritos: c(5, 5), atenciones: c(10, 10), asistentes: c(4, 4), porVinculo: v(10, 0, 0, 0, 8, 0, 0, 0),
+  deportes: DEPORTES_MUCHOS.map(d => deporte(d, MUCHOS, 1, c(1, 1), c(2, 2), c(1, 1), v(2, 0, 0, 0, 2, 0, 0, 0))),
+};
+
 const TOTAL_GENERAL = { cursosOfertados: 6, inscritos: c(10, 7), atenciones: c(20, 14), asistentes: c(7, 6), porVinculo: v(14, 2, 1, 0, 11, 1, 1, 0) };
 
 export const RESUMEN_FICTICIO: ResumenDeporteInstructorDTO = {
@@ -48,6 +56,12 @@ export const RESUMEN_FICTICIO: ResumenDeporteInstructorDTO = {
   noDisponible: ['familiares', 'postgrado', 'tipoVinculacionInstructor'],
   porInstructor: [INSTRUCTOR_VARIOS, INSTRUCTOR_UNICO, SIN_INSTRUCTOR],
   totalGeneralPorInstructor: TOTAL_GENERAL,
+};
+
+/** Un instructor con cinco deportes y otro con cuatro (el límite de la lista). */
+export const RESUMEN_MUCHOS: ResumenDeporteInstructorDTO = {
+  ...RESUMEN_FICTICIO,
+  porInstructor: [INSTRUCTOR_MUCHOS, { ...INSTRUCTOR_MUCHOS, instructor: 'Instructor Ficticio Cuatro', deportes: INSTRUCTOR_MUCHOS.deportes.slice(0, 4) }],
 };
 
 /** Un solo instructor, con un solo deporte. */

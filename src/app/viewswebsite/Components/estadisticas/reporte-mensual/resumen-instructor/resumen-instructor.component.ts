@@ -9,7 +9,8 @@ import { CifrasResumenDTO, PorInstructorDTO, ResumenDeporteInstructorDTO } from 
 import { nombreDePersona } from 'src/app/shared/nombre-persona.util';
 import { etiquetaVinculoPlural, fechaDeGeneracion, formatoNumero } from 'src/app/shared/reporte-mensual.util';
 import {
-  ContenidoResumenExcel, NOTA_ASISTENTES, TEXTO_VACIO_RESUMEN, cantidadDeVinculo, columnasDeVinculo, contenidoResumenExcel, deportesDe, esDesplegable,
+  ContenidoResumenExcel, NOTA_ASISTENTES, NOTA_CURSOS_OFERTADOS, TEXTO_VACIO_RESUMEN, cantidadDeVinculo, columnasDeVinculo, contenidoResumenExcel, deportesDe, esDesplegable,
+  nombreAccesibleInstructor, textoDeportes,
   notaClasesDeOtroInstructor, respuestaValida, resumenVacio,
 } from 'src/app/shared/resumen-instructor.util';
 import { descargarExcelResumen } from 'src/app/shared/resumen-instructor-excel';
@@ -47,6 +48,9 @@ export class ResumenInstructorComponent implements OnChanges, OnDestroy {
   readonly deportesDe = deportesDe;
   readonly esDesplegable = esDesplegable;
   readonly notaAsistentes = NOTA_ASISTENTES;
+  readonly notaCursos = NOTA_CURSOS_OFERTADOS;
+  readonly textoDeportes = textoDeportes;
+  readonly nombreAccesible = nombreAccesibleInstructor;
   /** La descarga real; las pruebas la reemplazan para no generar archivos. */
   descargarExcelResumen: (c: ContenidoResumenExcel) => Promise<void> = descargarExcelResumen;
 

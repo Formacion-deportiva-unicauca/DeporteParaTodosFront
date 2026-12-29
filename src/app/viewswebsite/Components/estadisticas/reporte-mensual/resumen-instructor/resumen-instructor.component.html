@@ -59,12 +59,12 @@
           <tr class="fila-instructor">
             <th scope="row" class="col-instructor">
               <button type="button" class="boton-instructor" *ngIf="esDesplegable(i); else simple" [attr.aria-expanded]="estaAbierto(k)"
-                      [attr.aria-controls]="idInstructor(k)" (click)="alternarInstructor(k)">
+                      [attr.aria-controls]="idInstructor(k)" [attr.aria-label]="nombreAccesible(nombreDePersona(i.instructor), i)" (click)="alternarInstructor(k)">
                 <mat-icon aria-hidden="true">{{ estaAbierto(k) ? 'expand_more' : 'chevron_right' }}</mat-icon>
-                <span class="textos"><span class="nombre-instructor">{{ nombreDePersona(i.instructor) }}</span><span class="deporte-gris">{{ deportesDe(i) }}</span></span>
+                <span class="textos"><span class="nombre-instructor">{{ nombreDePersona(i.instructor) }}</span><span class="deporte-gris">{{ textoDeportes(i, estaAbierto(k)) }}</span></span>
               </button>
               <ng-template #simple>
-                <span class="textos sin-flecha"><span class="nombre-instructor">{{ nombreDePersona(i.instructor) }}</span><span class="deporte-gris">{{ deportesDe(i) }}</span></span>
+                <span class="textos sin-flecha"><span class="nombre-instructor">{{ nombreDePersona(i.instructor) }}</span><span class="deporte-gris">{{ textoDeportes(i, estaAbierto(k)) }}</span></span>
               </ng-template>
             </th>
             <ng-container *ngTemplateOutlet="celdas; context: { $implicit: i }"></ng-container>
@@ -89,12 +89,12 @@
     <div class="vista-tarjetas">
       <section class="tarjeta-instructor" *ngFor="let i of instructores; let k = index" [attr.aria-label]="nombreDePersona(i.instructor)">
         <button type="button" class="boton-instructor" *ngIf="esDesplegable(i); else simpleMovil" [attr.aria-expanded]="estaAbierto(k)"
-                [attr.aria-controls]="idInstructor(k, '-m')" (click)="alternarInstructor(k)">
+                [attr.aria-controls]="idInstructor(k, '-m')" [attr.aria-label]="nombreAccesible(nombreDePersona(i.instructor), i)" (click)="alternarInstructor(k)">
           <mat-icon aria-hidden="true">{{ estaAbierto(k) ? 'expand_more' : 'chevron_right' }}</mat-icon>
-          <span class="textos"><span class="nombre-instructor">{{ nombreDePersona(i.instructor) }}</span><span class="deporte-gris">{{ deportesDe(i) }}</span></span>
+          <span class="textos"><span class="nombre-instructor">{{ nombreDePersona(i.instructor) }}</span><span class="deporte-gris">{{ textoDeportes(i, estaAbierto(k)) }}</span></span>
         </button>
         <ng-template #simpleMovil>
-          <span class="textos"><span class="nombre-instructor">{{ nombreDePersona(i.instructor) }}</span><span class="deporte-gris">{{ deportesDe(i) }}</span></span>
+          <span class="textos"><span class="nombre-instructor">{{ nombreDePersona(i.instructor) }}</span><span class="deporte-gris">{{ textoDeportes(i, estaAbierto(k)) }}</span></span>
         </ng-template>
         <ng-container *ngTemplateOutlet="cifras; context: { $implicit: i }"></ng-container>
         <ul class="lista-desglose" [id]="idInstructor(k, '-m')">
@@ -106,7 +106,7 @@
           </ng-container>
         </ul>
       </section>
-      <section class="total-movil" aria-label="Total general">
+      <section class="total-movil" aria-label="TOTAL">
         <span class="nombre-deporte">TOTAL</span>
         <ng-container *ngTemplateOutlet="cifras; context: { $implicit: d.totalGeneralPorInstructor }"></ng-container>
       </section>
@@ -162,5 +162,6 @@
 
     <p class="nota">{{ notaAsistentes }}</p>
     <p class="nota" *ngIf="nota">{{ nota }}</p>
+    <p class="nota">{{ notaCursos }}</p>
   </ng-container>
 </section>

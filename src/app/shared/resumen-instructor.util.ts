@@ -23,6 +23,19 @@ export function deportesDe(i: PorInstructorDTO): string {
   return i.deportes.map(d => d.deporte).join(', ');
 }
 
+/** Con más deportes que estos, la primera columna muestra "N deportes" en lugar de la lista (que aparece al desplegar y en el nombre accesible). */
+export const MAXIMO_DEPORTES_VISIBLES = 4;
+
+/** Lo que va en gris bajo el nombre: la lista, o "N deportes" si es larga y la fila está contraída. */
+export function textoDeportes(i: PorInstructorDTO, abierto = false): string {
+  return i.deportes.length > MAXIMO_DEPORTES_VISIBLES && !abierto ? `${i.deportes.length} deportes` : deportesDe(i);
+}
+
+/** Nombre accesible del botón de un instructor con lista larga: nombre, cuántos deportes y cuáles. null si el texto visible ya lo dice todo. */
+export function nombreAccesibleInstructor(nombre: string, i: PorInstructorDTO): string | null {
+  return i.deportes.length > MAXIMO_DEPORTES_VISIBLES ? `${nombre}, ${i.deportes.length} deportes: ${deportesDe(i)}` : null;
+}
+
 /**
  * Inscritos por vínculo, en el orden recibido. Con "agrupar", Docente + Administrativo + Contratista pasan a una sola
  * categoría "Funcionarios" (el endpoint no agrupa: se hace aquí, con los mismos números).
@@ -63,6 +76,8 @@ export function notaClasesDeOtroInstructor(n: number): string {
 }
 
 export const NOTA_ASISTENTES = 'Asistentes cuenta personas distintas. El total de la fila TOTAL suma las filas, por lo que una persona que asistió con dos instructores se cuenta en cada uno.';
+
+export const NOTA_CURSOS_OFERTADOS = 'Cursos ofertados incluye los cursos del mes sin inscritos; «Detalle por curso» muestra solo los que tuvieron actividad.';
 
 export const TEXTO_VACIO_RESUMEN = 'No hay actividad de instructores para los filtros elegidos.';
 
