@@ -27,7 +27,7 @@ export function filasDeExcel(c: ContenidoResumenExcel): (Celda | null)[][] {
   const filas: (Celda | null)[][] = bloqueTitulos(c.encabezado, columnasDeLaTabla(c));
   filas.push(
     [],
-    [fija('#'), fija('DEPORTE'), fija('INSTRUCTOR'), fija('CURSOS OFERTADOS'), ...grupo('INSCRITOS', 3), ...(n ? grupo(ROTULO_VINCULOS, n) : []),
+    [fija('#'), fija('DEPORTE(S)'), fija('INSTRUCTOR'), fija('CURSOS OFERTADOS'), ...grupo('INSCRITOS', 3), ...(n ? grupo(ROTULO_VINCULOS, n) : []),
       ...grupo('ASISTENTES', 3), ...grupo('ATENCIONES', 3)],
     [null, null, null, null, ...sub(), ...c.vinculos.map(v => texto(v, { ...ESTILO_COLUMNA, ...alto })), ...sub(), ...sub()],
   );
@@ -42,13 +42,13 @@ export function filasDeExcel(c: ContenidoResumenExcel): (Celda | null)[][] {
 
 /** Anchos de columna (en caracteres) con lo justo para que quepan los datos y cada encabezado sin cortarse. */
 export function anchosDeColumna(c: ContenidoResumenExcel): number[] {
-  return [5, 24, 36, 12, ...SUBTITULOS.map(s => anchoParaEncabezado(s, 12)), ...c.vinculos.map(v => anchoParaEncabezado(v, 14)),
+  return [5, 32, 36, 12, ...SUBTITULOS.map(s => anchoParaEncabezado(s, 12)), ...c.vinculos.map(v => anchoParaEncabezado(v, 14)),
     ...SUBTITULOS.map(s => anchoParaEncabezado(s, 12)), ...SUBTITULOS.map(s => anchoParaEncabezado(s, 12))];
 }
 
 /**
  * La librería se carga solo al descargar: no pesa en el bundle inicial. Hoja horizontal, sin cuadrícula y con las dos primeras columnas
- * (# y DEPORTE) inmovilizadas. La librería no permite inmovilizar solo las filas de encabezado (inmoviliza desde la fila 1, títulos
+ * (# y DEPORTE(S)) inmovilizadas. La librería no permite inmovilizar solo las filas de encabezado (inmoviliza desde la fila 1, títulos
  * incluidos), ni ajustar a una página de ancho, ni repetir el encabezado al imprimir: eso no se hace.
  */
 export async function generarExcelResumen(c: ContenidoResumenExcel): Promise<Blob> {

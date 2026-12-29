@@ -1,58 +1,26 @@
-import { CifrasResumenDTO, FilaResumenDTO, ResumenDeporteInstructorDTO, SubtotalResumenDTO, VinculoResumenDTO } from '../Models/DTOs/resumen-deporte-instructor-dto';
+import { CifrasResumenDTO, PorInstructorDTO, ResumenDeporteInstructorDTO, VinculoResumenDTO } from '../Models/DTOs/resumen-deporte-instructor-dto';
 import { FiltrosReporte } from '../Models/DTOs/reporte-mensual-dto';
 import { nombreDePersona } from './nombre-persona.util';
 import { etiquetaMes, etiquetaVinculoPlural, filtrosEnTexto } from './reporte-mensual.util';
 
-/** Reglas puras de "Resumen por deporte e instructor" y de su Excel: sin Angular, sin red. */
+/** Reglas puras de "Resumen por deporte e instructor" (una fila por instructor) y de su Excel: sin Angular, sin red. */
 
 export const FUNCIONARIOS = 'Funcionarios';
 const VINCULOS_FUNCIONARIO = new Set(['Docente', 'Administrativo', 'Contratista']);
 
-/** Un deporte con sus instructores y su subtotal (el que calculó el backend). */
-export interface GrupoDeporteResumen {
-  deporte: string;
-  filas: FilaResumenDTO[];
-  subtotal: SubtotalResumenDTO;
+/** El backend v0.6.0 trae porInstructor y su total; sin ellos la respuesta no sirve (no hay vuelta al formato anterior). */
+export function respuestaValida(r: ResumenDeporteInstructorDTO | null | undefined): boolean {
+  return !!r && Array.isArray(r.porInstructor) && !!r.totalGeneralPorInstructor;
 }
 
-/**
- * Agrupa las filas por deporte conservando el orden recibido. Si el backend no trae el subtotal de un deporte, se suma de sus filas
- * (así la pantalla nunca queda sin esa fila).
- */
-export function agruparPorDeporte(r: ResumenDeporteInstructorDTO): GrupoDeporteResumen[] {
-  const grupos: GrupoDeporteResumen[] = [];
-  for (const fila of r.filas) {
-    let g = grupos.find(x => x.deporte === fila.deporte);
-    if (!g) {
-      g = { deporte: fila.deporte, filas: [], subtotal: r.subtotalesPorDeporte.find(s => s.deporte === fila.deporte) ?? sumar(fila.deporte, []) };
-      grupos.push(g);
-    }
-    g.filas.push(fila);
-  }
-  for (const g of grupos) {
-    if (!r.subtotalesPorDeporte.some(s => s.deporte === g.deporte)) g.subtotal = sumar(g.deporte, g.filas);
-  }
-  return grupos;
+/** Un instructor con dos o más deportes se puede desplegar; con uno solo, su fila ya es el deporte. */
+export function esDesplegable(i: PorInstructorDTO): boolean {
+  return i.deportes.length >= 2;
 }
 
-function sumar(deporte: string, filas: CifrasResumenDTO[]): SubtotalResumenDTO {
-  const c = (f: (x: CifrasResumenDTO) => { hombres: number; mujeres: number }): { hombres: number; mujeres: number; total: number } => {
-    const hombres = filas.reduce((a, x) => a + f(x).hombres, 0);
-    const mujeres = filas.reduce((a, x) => a + f(x).mujeres, 0);
-    return { hombres, mujeres, total: hombres + mujeres };
-  };
-  const porVinculo = new Map<string, VinculoResumenDTO>();
-  filas.flatMap(f => f.porVinculo).forEach(v => {
-    const actual = porVinculo.get(v.vinculo) ?? { vinculo: v.vinculo, inscritos: 0, asistentes: 0 };
-    porVinculo.set(v.vinculo, { vinculo: v.vinculo, inscritos: actual.inscritos + v.inscritos, asistentes: actual.asistentes + v.asistentes });
-  });
-  return { deporte, cursosOfertados: filas.reduce((a, x) => a + x.cursosOfertados, 0), inscritos: c(x => x.inscritos), atenciones: c(x => x.atenciones),
-    asistentes: c(x => x.asistentes), porVinculo: [...porVinculo.values()] };
-}
-
-/** Un deporte con un solo instructor se dibuja en una sola fila, sin flecha ni subtotal aparte. */
-export function esUnico(g: GrupoDeporteResumen): boolean {
-  return g.filas.length === 1;
+/** "Ajedrez, Baloncesto": los deportes del instructor en el orden recibido. */
+export function deportesDe(i: PorInstructorDTO): string {
+  return i.deportes.map(d => d.deporte).join(', ');
 }
 
 /**
@@ -78,9 +46,9 @@ export function inscritosPorVinculo(lista: VinculoResumenDTO[], agrupar: boolean
   return salida;
 }
 
-/** Las columnas de la vista Vínculo (las de los totales, que traen siempre los cuatro vínculos). */
+/** Las columnas de la vista Vínculo (las del total general, que trae siempre los cuatro vínculos). */
 export function columnasDeVinculo(r: ResumenDeporteInstructorDTO, agrupar: boolean): string[] {
-  const nombres = [...new Set([...r.totales.porVinculo, ...r.filas.flatMap(f => f.porVinculo)].map(v => v.vinculo))];
+  const nombres = [...new Set([...r.totalGeneralPorInstructor.porVinculo, ...r.porInstructor.flatMap(i => i.porVinculo)].map(v => v.vinculo))];
   return inscritosPorVinculo(nombres.map(vinculo => ({ vinculo, inscritos: 0, asistentes: 0 })), agrupar).map(v => v.vinculo);
 }
 
@@ -94,10 +62,12 @@ export function notaClasesDeOtroInstructor(n: number): string {
   return n === 1 ? '1 clase la dictó un instructor distinto al del grupo.' : `${n} clases las dictó un instructor distinto al del grupo.`;
 }
 
+export const NOTA_ASISTENTES = 'Asistentes cuenta personas distintas. El total de la fila TOTAL suma las filas, por lo que una persona que asistió con dos instructores se cuenta en cada uno.';
+
 export const TEXTO_VACIO_RESUMEN = 'No hay actividad de instructores para los filtros elegidos.';
 
 export function resumenVacio(r: ResumenDeporteInstructorDTO): boolean {
-  return r.filas.length === 0;
+  return r.porInstructor.length === 0;
 }
 
 // ───────────────────────── Excel ─────────────────────────
@@ -107,7 +77,7 @@ export interface ContenidoResumenExcel {
   encabezado: string[];
   /** Etiquetas de las columnas de vínculo, en mayúsculas ("ESTUDIANTES", …). */
   vinculos: string[];
-  /** Una fila por instructor: #, deporte, instructor, cursos, inscritos (3), vínculos, asistentes (3), atenciones (3). */
+  /** Una fila por instructor: #, deportes, instructor, cursos, inscritos (3), vínculos, asistentes (3), atenciones (3). */
   filas: (string | number)[][];
   total: (string | number)[];
   archivo: string;
@@ -136,8 +106,8 @@ export function contenidoResumenExcel(r: ResumenDeporteInstructorDTO, filtros: F
       `Generado: ${opciones.generado}`,
     ],
     vinculos: columnas.map(NOMBRE_COLUMNA_VINCULO),
-    filas: r.filas.map((f, i) => [i + 1, f.deporte, nombreDePersona(f.instructor), ...celdas(f)]),
-    total: ['', 'TOTAL', '', ...celdas(r.totales)],
+    filas: r.porInstructor.map((i, k) => [k + 1, deportesDe(i), nombreDePersona(i.instructor), ...celdas(i)]),
+    total: ['', 'TOTAL', '', ...celdas(r.totalGeneralPorInstructor)],
     archivo: `informe_deporte_instructor_${filtros.mes}.xlsx`,
   };
 }

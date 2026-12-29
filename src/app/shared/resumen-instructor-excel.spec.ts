@@ -24,12 +24,12 @@ describe('Excel del resumen por deporte e instructor', () => {
     expect(v[0].filter(x => x)).toEqual(['Universidad del Cauca']);
     expect(v[3].filter(x => x)).toEqual(['Noviembre de 2026']);
     const cab1 = v[7];
-    expect(cab1.filter(x => x).slice(0, 5)).toEqual(['#', 'DEPORTE', 'INSTRUCTOR', 'CURSOS OFERTADOS', 'INSCRITOS']);
-    expect(cab1.filter(x => x)).toEqual(['#', 'DEPORTE', 'INSTRUCTOR', 'CURSOS OFERTADOS', 'INSCRITOS', 'INSCRITOS POR VÍNCULO', 'ASISTENTES', 'ATENCIONES']);
+    expect(cab1.filter(x => x).slice(0, 5)).toEqual(['#', 'DEPORTE(S)', 'INSTRUCTOR', 'CURSOS OFERTADOS', 'INSCRITOS']);
+    expect(cab1.filter(x => x)).toEqual(['#', 'DEPORTE(S)', 'INSTRUCTOR', 'CURSOS OFERTADOS', 'INSCRITOS', 'INSCRITOS POR VÍNCULO', 'ASISTENTES', 'ATENCIONES']);
     expect(v[8].filter(x => x)).toEqual(['Total', 'Masculino', 'Femenino', 'ESTUDIANTES', 'DOCENTES', 'ADMINISTRATIVOS', 'CONTRATISTAS', 'Total', 'Masculino', 'Femenino', 'Total', 'Masculino', 'Femenino']);
     expect(v).toHaveSize(9 + 3 + 1);
-    expect(v[9].slice(0, 3)).toEqual(['1', 'Atletismo', 'Instructor Ficticio 03']);
-    expect(v[v.length - 1].slice(0, 4)).toEqual(['', 'TOTAL', '', '4']);
+    expect(v[9].slice(0, 3)).toEqual(['1', 'Ajedrez, Baloncesto', 'Instructor Ficticio Uno']);
+    expect(v[v.length - 1].slice(0, 4)).toEqual(['', 'TOTAL', '', '6']);
   });
 
   describe('presentación', () => {
@@ -69,7 +69,7 @@ describe('Excel del resumen por deporte e instructor', () => {
         && c!.align === 'center' && c!.alignVertical === 'center' && c!.wrap === true)).toBeTrue();
     });
 
-    it('datos con borde fino: DEPORTE e INSTRUCTOR a la izquierda; # y números centrados', () => {
+    it('datos con borde fino: DEPORTE(S) e INSTRUCTOR a la izquierda; # y números centrados', () => {
       const fila = filas[9];
       expect(fila.map(c => c?.align).slice(0, 5)).toEqual(['center', 'left', 'left', 'center', 'center']);
       expect(fila.every(c => c?.borderStyle === 'thin' && c.borderColor === '#D9D9D9')).toBeTrue();
@@ -87,7 +87,7 @@ describe('Excel del resumen por deporte e instructor', () => {
       const anchos = anchosDeColumna(c);
       expect(anchos).toHaveSize(17);
       expect(anchos[0]).toBeGreaterThanOrEqual(5);
-      expect(anchos[1]).toBeGreaterThanOrEqual(22);
+      expect(anchos[1]).toBeGreaterThanOrEqual(30);                          // "Ajedrez, Baloncesto"
       expect(anchos[2]).toBeGreaterThanOrEqual(34);
       c.vinculos.forEach((v, i) => expect(anchos[7 + i]).toBeGreaterThanOrEqual(v.length + 2));
       ['Total', 'Masculino', 'Femenino'].forEach(s => expect(Math.min(...anchos.slice(4, 7), ...anchos.slice(11))).toBeGreaterThanOrEqual(s.length + 2));
@@ -124,7 +124,7 @@ describe('Excel del resumen por deporte e instructor', () => {
     expect(libro).toContain('name="Informe"');
     expect(hoja).toContain('<mergeCell');
     const texto = hoja + cadenas;
-    for (const esperado of ['Informe mensual de participación', 'INSTRUCTOR', 'CURSOS OFERTADOS', 'Instructor Ficticio 01', 'TOTAL', 'Femenino']) {
+    for (const esperado of ['Informe mensual de participación', 'INSTRUCTOR', 'CURSOS OFERTADOS', 'Instructor Ficticio Uno', 'Ajedrez, Baloncesto', 'TOTAL', 'Femenino']) {
       expect(texto).toContain(esperado);
     }
   });

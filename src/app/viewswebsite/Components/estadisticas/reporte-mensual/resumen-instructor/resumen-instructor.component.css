@@ -45,25 +45,27 @@ button:focus-visible, .vista-tabla:focus-visible, .agrupar input:focus-visible {
 .tabla .col-instructor { position: sticky; left: 0; z-index: 1; min-width: 15rem; border-right: 1px solid var(--color-borde-suave); }
 .tabla thead .col-instructor { z-index: 2; }
 .tabla tbody tr:hover > * { background-color: var(--color-neutro-hover); }
-.tabla .fila-deporte th, .tabla .fila-deporte td { background-color: var(--color-tonal-95); }
 .tabla .fila-total th, .tabla .fila-total td { border-top: 2px solid var(--color-primario); border-bottom: 0; background-color: var(--color-tonal-95); color: var(--color-primario); font-weight: 700; }
-.tabla th.celda-unica, .tabla th.celda-sangria { font-weight: 400; }
-.tabla th.celda-sangria { padding-left: 2.25rem; }
+/* Desglose por deporte: texto secundario y con sangría */
+.tabla .fila-desglose th, .tabla .fila-desglose td { font-weight: 400; color: var(--color-neutro-texto); }
+.tabla th.celda-sangria { padding-left: 3.1rem; font-weight: 400; }
+.deporte-desglose { color: var(--color-neutro-texto); }
+.tabla .fila-desglose .total { color: var(--color-neutro-texto); font-weight: 600; }
+.tabla th .sin-flecha { padding-left: 1.85rem; }
 
-.boton-deporte { display: flex; align-items: center; gap: 0.35rem; width: 100%; min-height: 44px; padding: 0; border: 0; background: transparent; font: inherit; text-align: left; cursor: pointer; }
+.boton-instructor { display: flex; align-items: center; gap: 0.35rem; width: 100%; min-height: 44px; padding: 0; border: 0; background: transparent; font: inherit; text-align: left; cursor: pointer; }
+.boton-instructor .textos, .sin-flecha.textos { display: flex; flex-direction: column; }
 .nombre-deporte { font-family: var(--fuente-titulos); font-size: var(--texto-cuerpo-2); font-weight: 700; color: var(--color-primario); }
-.n-instructores { margin-left: 0.35rem; font-size: var(--texto-caption); font-weight: 400; color: var(--color-neutro-texto); }
 .nombre-instructor { display: block; font-weight: 700; color: var(--color-primario); }
 .deporte-gris { display: block; font-size: var(--texto-caption); font-weight: 400; color: var(--color-neutro-texto); }
 
 /* Celular: tarjetas */
 .vista-tarjetas { display: none; }
-.deporte-movil { margin-bottom: 0.75rem; border: 1px solid var(--color-borde-suave); border-radius: var(--radio-tarjeta); overflow: hidden; }
-.deporte-movil > .boton-deporte { padding: 0 0.75rem; background: var(--color-tonal-95); }
-.subtotal { padding: 0.25rem 0.75rem 0.5rem; background: var(--color-tonal-95); }
-.lista-instructores { margin: 0; padding: 0; list-style: none; }
-.tarjeta-instructor { padding: 0.75rem; border-top: 1px solid var(--color-borde-suave); }
-.deporte-unico .tarjeta-instructor { border-top: 0; }
+.tarjeta-instructor { margin-bottom: 0.75rem; padding: 0.75rem; border: 1px solid var(--color-borde-suave); border-radius: var(--radio-tarjeta); }
+.tarjeta-instructor > .boton-instructor { padding: 0; }
+.lista-desglose { margin: 0.5rem 0 0; padding: 0; list-style: none; }
+.desglose { padding: 0.5rem 0 0.25rem 0.75rem; border-top: 1px solid var(--color-borde-suave); }
+.desglose .deporte-desglose { font-weight: 600; }
 .cursos-ofertados { margin: 0.35rem 0 0; font-size: var(--texto-caption); color: var(--color-neutro-texto); }
 .bloques { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 0.35rem; }
 .bloque { display: flex; flex-direction: column; gap: 0.1rem; padding: 0.25rem 0.5rem; }

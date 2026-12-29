@@ -6,7 +6,7 @@ import { NotificacionService } from 'src/app/shared/notificacion/notificacion.se
 import { ResumenDeporteInstructorDTO } from 'src/app/Models/DTOs/resumen-deporte-instructor-dto';
 import { FiltrosReporte } from 'src/app/Models/DTOs/reporte-mensual-dto';
 import { filtrosVacios } from 'src/app/shared/reporte-mensual.util';
-import { RESUMEN_FICTICIO, RESUMEN_UNICO, RESUMEN_VACIO } from 'src/app/testing/resumen-instructor.fixture';
+import { RESUMEN_FICTICIO, RESUMEN_FORMATO_ANTERIOR, RESUMEN_UNICO, RESUMEN_VACIO } from 'src/app/testing/resumen-instructor.fixture';
 
 const FILTROS: FiltrosReporte = { ...filtrosVacios('2026-11'), disciplina: 'Baloncesto' };
 
@@ -131,35 +131,63 @@ describe('ResumenInstructorComponent', () => {
       expect(el.textContent).not.toMatch(/\bH\b|\bM\b/);
     });
 
-    it('agrupa por deporte: el de varios instructores lleva fila de deporte con SUBTOTAL y sus instructores debajo', () => {
+    it('una fila por instructor, en el orden del backend, con el nombre en negrita y sus deportes en gris debajo', () => {
       const filas = qa('.tabla tbody tr');
-      expect(filas).toHaveSize(4);                                              // Atletismo (1) + Baloncesto (deporte + 2)
-      expect(celdas(filas[1])).toEqual(['Baloncesto 2 instructores', '3', '8', '4', '4', '6', '3', '3', '16', '8', '8']);
-      expect(celdas(filas[2])[0]).toBe('Instructor Ficticio 01');                // nombre normalizado
-      expect(celdas(filas[3])[0]).toBe('Instructor Ficticio 02');
-      expect(celdas(filas[2]).slice(1)).toEqual(['2', '5', '3', '2', '4', '2', '2', '11', '6', '5']);
+      expect(filas).toHaveSize(3);                                              // contraído: nada de desglose
+      expect(filas.map(f => texto(f.querySelector('.nombre-instructor')!))).toEqual(['Instructor Ficticio Uno', 'Instructor Ficticio Dos', 'Sin instructor']);
+      expect(filas.map(f => texto(f.querySelector('.deporte-gris')!))).toEqual(['Ajedrez, Baloncesto', 'Atletismo', 'Natación, Tenis']);
+      expect(celdas(filas[0]).slice(1)).toEqual(['3', '8', '5', '3', '6', '3', '3', '17', '10', '7']);
     });
 
-    it('un deporte con UN solo instructor ocupa UNA fila: instructor en negrita, deporte en gris, sin flecha y números una vez', () => {
+    it('los asistentes del instructor son los del backend (6), no la suma de sus deportes (7)', () => {
       const fila = qa('.tabla tbody tr')[0];
-      expect(fila.classList).toContain('fila-unica');
-      expect(texto(fila.querySelector('.nombre-instructor')!)).toBe('Instructor Ficticio 03');
-      expect(texto(fila.querySelector('.deporte-gris')!)).toBe('Atletismo');
+      expect(celdas(fila)[5]).toBe('6');
+      el.querySelector<HTMLButtonElement>('.boton-instructor')!.click(); detectar();
+      const desglose = qa('.tabla tbody .fila-desglose').map(f => celdas(f)[5]);
+      expect(desglose).toEqual(['3', '4']);
+      expect(celdas(qa('.tabla tbody tr')[0])[5]).toBe('6');
+    });
+
+    it('instructor con VARIOS deportes: fila con chevron (aria-expanded) que se despliega en una fila por deporte, con sangría', () => {
+      const boton = q<HTMLButtonElement>('.tabla tbody tr .boton-instructor');
+      expect(boton.getAttribute('aria-expanded')).toBe('false');
+      expect(boton.textContent).toContain('Instructor Ficticio Uno');
+      boton.click(); detectar();
+      expect(boton.getAttribute('aria-expanded')).toBe('true');
+      const filas = qa('.tabla tbody tr');
+      expect(filas).toHaveSize(5);
+      expect(filas.slice(1, 3).map(f => celdas(f))).toEqual([
+        ['Ajedrez', '1', '3', '2', '1', '3', '2', '1', '6', '4', '2'],
+        ['Baloncesto', '2', '5', '3', '2', '4', '2', '2', '11', '6', '5']]);
+      expect(filas[1].querySelector('th')!.classList).toContain('celda-sangria');
+      boton.click(); detectar();
+      expect(qa('.tabla tbody tr')).toHaveSize(3);
+    });
+
+    it('instructor con UN solo deporte: una sola fila, sin chevron ni botón y sin desglose duplicado', () => {
+      const fila = qa('.tabla tbody tr')[1];
       expect(fila.querySelector('button')).toBeNull();
       expect(fila.querySelector('[aria-expanded]')).toBeNull();
-      expect(celdas(fila)[0]).toBe('Instructor Ficticio 03 Atletismo');
-      expect(qa('.tabla tbody tr').filter(f => texto(f).includes('Instructor Ficticio 03'))).toHaveSize(1);
+      expect(fila.querySelector('mat-icon')).toBeNull();
+      qa('.boton-instructor').forEach(b => b.click()); detectar();
+      expect(texto(el.querySelector('.tabla tbody:nth-of-type(2)')!)).not.toContain('Atletismo Atletismo');
+      expect(qa('.tabla tbody:nth-of-type(2) tr')).toHaveSize(1);
     });
 
-    it('fila final "Total general" con los totales del backend', () => {
-      const total = q('.tabla tfoot tr');
-      expect(celdas(total)).toEqual(['Total general', '4', '13', '8', '5', '10', '6', '4', '26', '16', '10']);
+    it('"Sin instructor" es una sola fila que se despliega por deporte, como cualquier instructor con varios', () => {
+      const botones = qa('.vista-tabla .boton-instructor') as HTMLButtonElement[];
+      expect(botones.map(b => texto(b.querySelector('.nombre-instructor')!))).toEqual(['Instructor Ficticio Uno', 'Sin instructor']);
+      botones[1].click(); detectar();
+      expect(qa('.tabla tbody:nth-of-type(3) tr').map(f => celdas(f)[0])).toEqual(['Sin instructor Natación, Tenis', 'Natación', 'Tenis']);
+    });
+
+    it('fila TOTAL con el total general por instructor (suma de las filas)', () => {
+      expect(celdas(q('.tabla tfoot tr'))).toEqual(['TOTAL', '6', '17', '10', '7', '13', '7', '6', '34', '20', '14']);
     });
 
     it('el Total va primero en cada bloque y en negrita', () => {
-      const fila = qa('.tabla tbody tr')[2];
-      const totales = Array.from(fila.querySelectorAll('td.total')).map(texto);
-      expect(totales).toEqual(['5', '4', '11']);
+      const totales = Array.from(qa('.tabla tbody tr')[0].querySelectorAll('td.total')).map(texto);
+      expect(totales).toEqual(['8', '6', '17']);
     });
 
     it('la región se desplaza en horizontal, se enfoca con el teclado y la primera columna queda fija', () => {
@@ -171,38 +199,38 @@ describe('ResumenInstructorComponent', () => {
       expect(getComputedStyle(q('.tabla tbody .col-instructor')).position).toBe('sticky');
     });
 
-    it('en la nota de calidad: "3 clases las dictó un instructor distinto al del grupo."', () => {
-      expect(texto(q('.nota'))).toBe('3 clases las dictó un instructor distinto al del grupo.');
+    it('notas bajo la tabla: asistentes distintos y clases de otro instructor', () => {
+      const notas = qa('.nota').map(texto);
+      expect(notas[0]).toBe('Asistentes cuenta personas distintas. El total de la fila TOTAL suma las filas, por lo que una persona que asistió con dos instructores se cuenta en cada uno.');
+      expect(notas[1]).toBe('3 clases las dictó un instructor distinto al del grupo.');
     });
   });
 
   describe('contraer y expandir', () => {
-    it('"Contraer todo" solo actúa sobre los deportes con varios instructores y alterna con "Expandir todo"', () => {
+    it('"Expandir todo" abre solo a los instructores con varios deportes y alterna con "Contraer todo"', () => {
       crear();
-      const enlace = q('.cabecera .enlace');
-      expect(texto(enlace)).toBe('Contraer todo');
-      enlace.click(); detectar();
-      expect(qa('.tabla tbody tr')).toHaveSize(2);                               // Atletismo (siempre) + fila de Baloncesto
-      expect(q('.fila-deporte .boton-deporte').getAttribute('aria-expanded')).toBe('false');
       expect(texto(q('.cabecera .enlace'))).toBe('Expandir todo');
       q<HTMLButtonElement>('.cabecera .enlace').click(); detectar();
-      expect(qa('.tabla tbody tr')).toHaveSize(4);
+      expect(qa('.tabla tbody tr')).toHaveSize(3 + 2 + 2);
+      expect(texto(q('.cabecera .enlace'))).toBe('Contraer todo');
+      q<HTMLButtonElement>('.cabecera .enlace').click(); detectar();
+      expect(qa('.tabla tbody tr')).toHaveSize(3);
     });
 
-    it('cada deporte con varios instructores se contrae por su cuenta', () => {
+    it('abrir un instructor a mano y luego "Expandir todo" abre los demás', () => {
       crear();
-      q<HTMLButtonElement>('.fila-deporte .boton-deporte').click(); detectar();
-      expect(qa('.tabla tbody tr')).toHaveSize(2);
-      q<HTMLButtonElement>('.fila-deporte .boton-deporte').click(); detectar();
-      expect(qa('.tabla tbody tr')).toHaveSize(4);
+      q<HTMLButtonElement>('.boton-instructor').click(); detectar();
+      expect(texto(q('.cabecera .enlace'))).toBe('Expandir todo');
+      q<HTMLButtonElement>('.cabecera .enlace').click(); detectar();
+      expect(qa('.boton-instructor').every(b => b.getAttribute('aria-expanded') === 'true')).toBeTrue();
     });
 
-    it('el enlace se oculta si ningún deporte tiene varios instructores', () => {
+    it('el enlace se oculta si ningún instructor tiene varios deportes', () => {
       servicio.getResumenDeporteInstructor.and.returnValue(of(RESUMEN_UNICO));
       crear();
       expect(q('.cabecera .enlace')).toBeNull();
       expect(qa('.tabla tbody tr')).toHaveSize(1);
-      expect(el.querySelector('.nota')).toBeNull();                              // 0 clases de otro instructor: sin nota
+      expect(qa('.nota').map(texto)).toHaveSize(1);                              // solo la nota de asistentes: 0 clases de otro instructor
     });
   });
 
@@ -215,20 +243,22 @@ describe('ResumenInstructorComponent', () => {
       expect(q('.agrupar')).toBeNull();
     });
 
-    it('en Vínculo, el bloque Inscritos muestra Total y una columna por vínculo; Asistentes y Atenciones no cambian', () => {
+    it('en Vínculo, el bloque Inscritos muestra Total y una columna por vínculo (también en el desglose); Asistentes y Atenciones no cambian', () => {
       botones()[1].click(); detectar();
       expect(botones().map(b => b.getAttribute('aria-pressed'))).toEqual(['false', 'true']);
       expect(qa('.tabla thead tr.fila-subtitulos th').map(texto)).toEqual(
         ['Total', 'Estudiantes', 'Docentes', 'Administrativos', 'Contratistas', 'Total', 'Hombres', 'Mujeres', 'Total', 'Hombres', 'Mujeres']);
-      expect(celdas(qa('.tabla tbody tr')[2])).toEqual(['Instructor Ficticio 01', '2', '5', '3', '1', '1', '0', '4', '2', '2', '11', '6', '5']);
+      expect(celdas(qa('.tabla tbody tr')[0])).toEqual(['Instructor Ficticio Uno Ajedrez, Baloncesto', '3', '8', '5', '2', '1', '0', '6', '3', '3', '17', '10', '7']);
+      q<HTMLButtonElement>('.boton-instructor').click(); detectar();
+      expect(celdas(qa('.tabla tbody .fila-desglose')[1])).toEqual(['Baloncesto', '2', '5', '3', '1', '1', '0', '4', '2', '2', '11', '6', '5']);
     });
 
-    it('"Agrupar como Funcionarios" deja Estudiantes y Funcionarios, sin volver a pedir al backend', () => {
+    it('"Agrupar como Funcionarios" deja Estudiantes y Funcionarios (suma en el cliente), sin volver a pedir al backend', () => {
       botones()[1].click(); detectar();
-      const casilla = q<HTMLInputElement>('.agrupar input');
-      casilla.click(); detectar();
+      q<HTMLInputElement>('.agrupar input').click(); detectar();
       expect(qa('.tabla thead tr.fila-subtitulos th').map(texto).slice(0, 3)).toEqual(['Total', 'Estudiantes', 'Funcionarios']);
-      expect(celdas(q('.tabla tfoot tr')).slice(0, 5)).toEqual(['Total general', '4', '13', '10', '3']);
+      expect(celdas(q('.tabla tfoot tr')).slice(0, 5)).toEqual(['TOTAL', '6', '17', '14', '3']);
+      expect(celdas(qa('.tabla tbody tr')[0]).slice(1, 5)).toEqual(['3', '8', '5', '3']);
       expect(servicio.getResumenDeporteInstructor).toHaveBeenCalledTimes(1);
     });
   });
@@ -256,6 +286,14 @@ describe('ResumenInstructorComponent', () => {
       expect(q('.tabla')).not.toBeNull();
     });
 
+    it('si la respuesta no trae porInstructor (formato anterior) se trata como error de carga, sin vuelta atrás', () => {
+      servicio.getResumenDeporteInstructor.and.returnValue(of(RESUMEN_FORMATO_ANTERIOR));
+      crear();
+      expect(q('.estado-error')).not.toBeNull();
+      expect(q('.tabla')).toBeNull();
+      expect(q<HTMLButtonElement>('.cabecera .btn-secundario').disabled).toBeTrue();
+    });
+
     it('vacío: "No hay actividad de instructores para los filtros elegidos." y sin tabla', () => {
       servicio.getResumenDeporteInstructor.and.returnValue(of(RESUMEN_VACIO));
       crear();
@@ -268,27 +306,30 @@ describe('ResumenInstructorComponent', () => {
   describe('celular: tarjetas', () => {
     beforeEach(() => crear());
 
-    it('una tarjeta por instructor, con el deporte en gris, Cursos ofertados y tres bloques con Total, Hombres y Mujeres', () => {
-      const unica = q('.vista-tarjetas .deporte-unico');
-      expect(texto(unica.querySelector('.nombre-instructor')!)).toBe('Instructor Ficticio 03');
-      expect(texto(unica.querySelector('.deporte-gris')!)).toBe('Atletismo');
-      expect(texto(unica.querySelector('.cursos-ofertados')!)).toBe('Cursos ofertados: 1');
-      expect(Array.from(unica.querySelectorAll('.titulo-bloque')).map(texto)).toEqual(['Inscritos', 'Asistentes', 'Atenciones']);
-      expect(Array.from(unica.querySelectorAll('.bloque')).map(texto)).toEqual(
+    it('una tarjeta por instructor, con los deportes en gris, Cursos ofertados y tres bloques con Total, Hombres y Mujeres', () => {
+      const tarjeta = qa('.vista-tarjetas .tarjeta-instructor')[1];
+      expect(texto(tarjeta.querySelector('.nombre-instructor')!)).toBe('Instructor Ficticio Dos');
+      expect(texto(tarjeta.querySelector('.deporte-gris')!)).toBe('Atletismo');
+      expect(texto(tarjeta.querySelector('.cursos-ofertados')!)).toBe('Cursos ofertados: 1');
+      expect(Array.from(tarjeta.querySelectorAll('.bloque')).map(texto)).toEqual(
         ['Inscritos 5 Hombres 4 Mujeres 1', 'Asistentes 4 Hombres 3 Mujeres 1', 'Atenciones 10 Hombres 8 Mujeres 2']);
+      expect(tarjeta.querySelector('button')).toBeNull();                       // un solo deporte: sin desplegar
     });
 
-    it('los deportes con varios instructores son encabezados contraíbles con su subtotal', () => {
-      const deporte = qa('.vista-tarjetas .deporte-movil')[1];
-      expect(deporte.querySelector('.boton-deporte')!.getAttribute('aria-expanded')).toBe('true');
-      expect(texto(deporte.querySelector('.subtotal')!)).toContain('Cursos ofertados: 3');
-      expect(deporte.querySelectorAll('.tarjeta-instructor')).toHaveSize(2);
-      (deporte.querySelector('.boton-deporte') as HTMLButtonElement).click(); detectar();
-      expect(qa('.vista-tarjetas .deporte-movil')[1].querySelectorAll('.tarjeta-instructor')).toHaveSize(0);
+    it('con varios deportes la tarjeta tiene botón con aria-expanded y, al desplegar, el desglose por deporte dentro', () => {
+      const tarjeta = qa('.vista-tarjetas .tarjeta-instructor')[0];
+      const boton = tarjeta.querySelector('button') as HTMLButtonElement;
+      expect(boton.getAttribute('aria-expanded')).toBe('false');
+      expect(boton.textContent).toContain('Instructor Ficticio Uno');
+      expect(tarjeta.querySelectorAll('.desglose')).toHaveSize(0);
+      boton.click(); detectar();
+      const abierta = qa('.vista-tarjetas .tarjeta-instructor')[0];
+      expect(abierta.querySelector('button')!.getAttribute('aria-expanded')).toBe('true');
+      expect(Array.from(abierta.querySelectorAll('.desglose')).map(d => texto(d.querySelector('.deporte-desglose')!))).toEqual(['Ajedrez', 'Baloncesto']);
     });
 
     it('el total general también aparece', () => {
-      expect(texto(q('.vista-tarjetas .total-movil'))).toContain('Total general');
+      expect(texto(q('.vista-tarjetas .total-movil'))).toContain('TOTAL');
     });
   });
 
@@ -304,6 +345,7 @@ describe('ResumenInstructorComponent', () => {
       expect(c.archivo).toBe('informe_deporte_instructor_2026-11.xlsx');
       expect(c.encabezado[4]).toBe('Filtros aplicados: Deporte: Baloncesto');
       expect(c.filas).toHaveSize(3);
+      expect(c.filas[0][1]).toBe('Ajedrez, Baloncesto');
     });
 
     it('si falla, avisa con una notificación', async () => {
