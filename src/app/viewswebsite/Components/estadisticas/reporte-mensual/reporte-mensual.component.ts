@@ -1,7 +1,7 @@
 import { Component, OnDestroy, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { NavigationEnd, Router, RouterLink } from '@angular/router';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { Color, NgxChartsModule, ScaleType } from '@swimlane/ngx-charts';
@@ -47,6 +47,10 @@ export class ReporteMensualComponent implements OnInit, OnDestroy {
   vistaInscritos: 'genero' | 'vinculo' = 'genero';
   /** Se pide con la casilla de la tabla, no con el formulario; "Limpiar filtros" lo apaga. */
   agruparFuncionarios = false;
+  /** Pestaña abierta: "general" (Reporte mensual) o "instructores" (Por deporte e instructor); la ruta es /reportes/mensual[/instructores]. */
+  pestana: 'general' | 'instructores' = 'general';
+  /** El resumen por instructor existe desde la primera vez que se abre su pestaña y se conserva: así no se vuelve a pedir con los mismos filtros. */
+  resumenActivado = false;
   readonly avisoFacultad = AVISO_FACULTAD;
   readonly definiciones = DEFINICIONES;
   /** Colores fijos por categoría (los mismos del PDF); además cada barra lleva su valor y hay una tabla equivalente. */
@@ -103,6 +107,8 @@ export class ReporteMensualComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
+    this.actualizarPestana();
+    this.dependencias.add(this.router.events.pipe(filter(e => e instanceof NavigationEnd)).subscribe(() => this.actualizarPestana()));
     this.vigilarDependencias();
     // Se espera a conocer el perfil: solo el Coordinador pide el reporte (a los demás roles el backend les respondería 403).
     this.suscripcion = this.perfilService.perfil$.subscribe(perfil => {
@@ -119,6 +125,11 @@ export class ReporteMensualComponent implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     this.suscripcion?.unsubscribe();
     this.dependencias.unsubscribe();
+  }
+
+  private actualizarPestana(): void {
+    this.pestana = this.router.url.split(/[?#]/)[0].replace(/\/$/, '').endsWith('/instructores') ? 'instructores' : 'general';
+    if (this.pestana === 'instructores') this.resumenActivado = true;
   }
 
   get esCoordinador(): boolean {

@@ -73,6 +73,49 @@ describe('ResumenInstructorComponent', () => {
     });
   });
 
+  describe('carga diferida', () => {
+    it('inactivo (pestaña cerrada) no pide nada; al activarse pide una sola vez', () => {
+      crear(null);
+      component.activo = false;
+      component.filtros = FILTROS;
+      component.ngOnChanges();
+      expect(servicio.getResumenDeporteInstructor).not.toHaveBeenCalled();
+      component.activo = true;
+      component.ngOnChanges();
+      expect(servicio.getResumenDeporteInstructor).toHaveBeenCalledTimes(1);
+    });
+
+    it('no vuelve a pedir con los mismos filtros, aunque llegue un objeto nuevo o se cierre y abra la pestaña', () => {
+      crear();
+      component.filtros = { ...FILTROS, agruparFuncionarios: true };      // el vínculo y agrupar no cambian el resumen
+      component.ngOnChanges();
+      component.activo = false; component.ngOnChanges();
+      component.activo = true; component.ngOnChanges();
+      expect(servicio.getResumenDeporteInstructor).toHaveBeenCalledTimes(1);
+    });
+
+    it('si los filtros cambiaron con la pestaña cerrada, pide una vez al abrirla', () => {
+      crear();
+      component.activo = false;
+      component.filtros = { ...FILTROS, disciplina: 'Atletismo' };
+      component.ngOnChanges();
+      expect(servicio.getResumenDeporteInstructor).toHaveBeenCalledTimes(1);
+      component.activo = true;
+      component.ngOnChanges();
+      expect(servicio.getResumenDeporteInstructor).toHaveBeenCalledTimes(2);
+      expect(servicio.getResumenDeporteInstructor.calls.mostRecent().args[0].disciplina).toBe('Atletismo');
+    });
+
+    it('si la carga falló, al volver a abrir la pestaña lo intenta de nuevo', () => {
+      servicio.getResumenDeporteInstructor.and.returnValue(throwError(() => ({ status: 500 })));
+      crear();
+      servicio.getResumenDeporteInstructor.and.returnValue(of(RESUMEN_FICTICIO));
+      component.activo = false; component.ngOnChanges();
+      component.activo = true; component.ngOnChanges();
+      expect(servicio.getResumenDeporteInstructor).toHaveBeenCalledTimes(2);
+    });
+  });
+
   describe('tabla', () => {
     beforeEach(() => crear());
 

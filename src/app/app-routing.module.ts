@@ -35,7 +35,8 @@ const routes: Routes = [
   {path: 'lista-instructores', component: ListaInstructoresComponent},
   {path: 'lista-instructores/:id', component: DetalleInstructorComponent},
   {path: 'reportes', redirectTo: 'reportes/mensual', pathMatch: 'full'},
-  {path: 'reportes/mensual', component: ReporteMensualComponent},
+  // "Por deporte e instructor" es una pestaña del mismo reporte: la ruta hija no tiene componente, así que la pantalla (y sus filtros) se conserva al cambiar de pestaña.
+  {path: 'reportes/mensual', component: ReporteMensualComponent, children: [{path: 'instructores', children: []}]},
   {path: 'reportes/clases', component: ReportesComponent},
   {path: 'gestion-inscripciones', component: GestionInscripcionesCoordinadorComponent},
   {path: 'info-estudiante', component: InformacionEstudianteComponent},
