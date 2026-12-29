@@ -1,0 +1,133 @@
+<section class="graficas" aria-labelledby="titulo-graficas">
+  <div class="cabecera">
+    <h2 id="titulo-graficas" class="titulo">Gráficas del mes</h2>
+    <button type="button" class="btn-secundario" [attr.aria-expanded]="abierta" [attr.aria-controls]="idSeccion" (click)="alternarSeccion()">
+      <mat-icon aria-hidden="true">{{ abierta ? 'expand_less' : 'bar_chart' }}</mat-icon>
+      {{ abierta ? 'Ocultar gráficos' : 'Ver gráficos' }}
+    </button>
+  </div>
+
+  <div [id]="idSeccion" *ngIf="abierta">
+    <div class="selector-vista">
+      <span id="etiqueta-medida" class="etiqueta-vista">Mostrar:</span>
+      <div class="segmentado" role="group" aria-labelledby="etiqueta-medida">
+        <button type="button" [attr.aria-pressed]="medida === 'atenciones'" (click)="elegirMedida('atenciones')">Atenciones</button>
+        <button type="button" [attr.aria-pressed]="medida === 'inscritos'" (click)="elegirMedida('inscritos')">Inscritos</button>
+      </div>
+      <button type="button" class="enlace" *ngIf="hayDatos" [attr.aria-pressed]="verTabla" (click)="alternarTabla()">
+        {{ verTabla ? 'Ver gráficos' : 'Ver como tabla' }}
+      </button>
+    </div>
+    <p class="frase">{{ fraseMedida }}</p>
+
+    <p class="estado" *ngIf="!reporte">Cargando las gráficas…</p>
+
+    <p class="estado" *ngIf="reporte && !hayDatos">
+      <mat-icon aria-hidden="true" fontSet="material-icons-outlined">bar_chart</mat-icon>
+      No hay {{ palabraMedida }} en este mes con los filtros actuales; no hay nada que graficar.
+      {{ medida === 'atenciones' ? 'Cambie a Inscritos para ver las inscripciones.' : 'Cambie a Atenciones para ver las asistencias.' }}
+    </p>
+
+    <!-- Tres tarjetas -->
+    <div class="rejilla" *ngIf="reporte && hayDatos && !verTabla">
+      <article class="tarjeta" aria-labelledby="g-genero">
+        <h3 id="g-genero" class="pregunta">¿Quién participa?</h3>
+        <p class="apoyo">Hombres y mujeres, según el registro del perfil.</p>
+        <div class="dona-caja">
+          <div class="dona" role="img" [attr.aria-label]="'Dona de ' + palabraMedida + ' por género. Total ' + numero(genero.total) + '. ' + genero.resumen">
+            <svg viewBox="0 0 120 120" aria-hidden="true" focusable="false">
+              <circle class="pista" [attr.cx]="centro" [attr.cy]="centro" [attr.r]="radio" [attr.stroke-width]="grosor" />
+              <ng-container *ngFor="let r of genero.rebanadas">
+                <circle *ngIf="r.fraccion > 0" class="rebanada" [attr.cx]="centro" [attr.cy]="centro" [attr.r]="radio" [attr.stroke-width]="grosor"
+                        [style.stroke]="r.color" [attr.stroke-dasharray]="dash(r.fraccion)" [attr.stroke-dashoffset]="desfase(r.inicio)"
+                        [attr.transform]="'rotate(-90 ' + centro + ' ' + centro + ')'" />
+              </ng-container>
+              <line *ngFor="let s of separadoresGenero" class="separador" [attr.x1]="s.x1" [attr.y1]="s.y1" [attr.x2]="s.x2" [attr.y2]="s.y2" />
+            </svg>
+            <span class="centro" aria-hidden="true"><strong>{{ numero(genero.total) }}</strong><span>{{ palabraMedida }}</span></span>
+          </div>
+          <ul class="leyenda">
+            <li *ngFor="let r of genero.rebanadas"><span class="muestra" aria-hidden="true" [style.background]="r.color"></span>{{ r.texto }}</li>
+          </ul>
+        </div>
+        <p class="apoyo" *ngIf="sinGenero > 0">Sin dato de género: {{ numero(sinGenero) }} (no se grafican).</p>
+      </article>
+
+      <article class="tarjeta" aria-labelledby="g-vinculo">
+        <h3 id="g-vinculo" class="pregunta">¿De qué vínculo son?</h3>
+        <p class="apoyo">{{ apoyoVinculo }}</p>
+        <div class="dona-caja">
+          <div class="dona" role="img" [attr.aria-label]="'Dona de ' + palabraMedida + ' por vínculo. Total ' + numero(vinculo.total) + '. ' + vinculo.resumen">
+            <svg viewBox="0 0 120 120" aria-hidden="true" focusable="false">
+              <circle class="pista" [attr.cx]="centro" [attr.cy]="centro" [attr.r]="radio" [attr.stroke-width]="grosor" />
+              <ng-container *ngFor="let r of vinculo.rebanadas">
+                <circle *ngIf="r.fraccion > 0" class="rebanada" [attr.cx]="centro" [attr.cy]="centro" [attr.r]="radio" [attr.stroke-width]="grosor"
+                        [style.stroke]="r.color" [attr.stroke-dasharray]="dash(r.fraccion)" [attr.stroke-dashoffset]="desfase(r.inicio)"
+                        [attr.transform]="'rotate(-90 ' + centro + ' ' + centro + ')'" />
+              </ng-container>
+              <line *ngFor="let s of separadoresVinculo" class="separador" [attr.x1]="s.x1" [attr.y1]="s.y1" [attr.x2]="s.x2" [attr.y2]="s.y2" />
+            </svg>
+            <span class="centro" aria-hidden="true"><strong>{{ numero(vinculo.total) }}</strong><span>{{ palabraMedida }}</span></span>
+          </div>
+          <ul class="leyenda">
+            <li *ngFor="let r of vinculo.rebanadas"><span class="muestra" aria-hidden="true" [style.background]="r.color"></span>{{ r.texto }}</li>
+          </ul>
+        </div>
+      </article>
+
+      <article class="tarjeta tarjeta-ancha" aria-labelledby="g-cursos">
+        <h3 id="g-cursos" class="pregunta">{{ tituloCursos }}</h3>
+        <p class="apoyo">Cada barra es un curso, dividida entre hombres y mujeres. El número al final es el total del curso.</p>
+        <ul class="leyenda leyenda-genero" aria-label="Colores por género">
+          <li><span class="muestra" aria-hidden="true" [style.background]="colorHombres"></span>Hombres</li>
+          <li><span class="muestra" aria-hidden="true" [style.background]="colorMujeres"></span>Mujeres</li>
+        </ul>
+        <div class="barras" role="img" [attr.aria-label]="etiquetaCursos()">
+          <div class="fila-barra" *ngFor="let b of cursos.barras" aria-hidden="true">
+            <span class="nombre-curso" [attr.title]="b.curso">{{ b.curso }}</span>
+            <div class="pista-barra">
+              <div class="barra" [style.width]="'calc((100% - 3.5rem) * ' + b.fraccion + ')'">
+                <span class="segmento hombres" *ngIf="b.hombres > 0" [style.flex-grow]="b.hombres" [style.background]="colorHombres">{{ b.numeroHombres ? numero(b.hombres) : '' }}</span>
+                <span class="segmento mujeres" *ngIf="b.mujeres > 0" [style.flex-grow]="b.mujeres" [style.background]="colorMujeres">{{ b.numeroMujeres ? numero(b.mujeres) : '' }}</span>
+              </div>
+              <span class="total-barra">{{ numero(b.total) }}</span>
+            </div>
+          </div>
+        </div>
+        <p class="apoyo nota" *ngIf="cursos.nota">{{ cursos.nota }}</p>
+      </article>
+    </div>
+
+    <!-- Lo mismo, como tablas -->
+    <div class="rejilla-tablas" *ngIf="reporte && hayDatos && verTabla">
+      <div class="contenedor-tabla">
+        <table class="tabla-reporte">
+          <caption>{{ medida === 'atenciones' ? 'Atenciones' : 'Inscritos' }} por género</caption>
+          <thead><tr><th scope="col">Género</th><th scope="col" class="num">Cantidad</th><th scope="col" class="num">Porcentaje</th></tr></thead>
+          <tbody>
+            <tr *ngFor="let r of genero.rebanadas"><th scope="row">{{ r.nombre }}</th><td class="num">{{ numero(r.valor) }}</td><td class="num">{{ r.porcentaje }} %</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="contenedor-tabla">
+        <table class="tabla-reporte">
+          <caption>{{ medida === 'atenciones' ? 'Atenciones' : 'Inscritos' }} por vínculo</caption>
+          <thead><tr><th scope="col">Vínculo</th><th scope="col" class="num">Cantidad</th><th scope="col" class="num">Porcentaje</th></tr></thead>
+          <tbody>
+            <tr *ngFor="let r of vinculo.rebanadas"><th scope="row">{{ r.nombre }}</th><td class="num">{{ numero(r.valor) }}</td><td class="num">{{ r.porcentaje }} %</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="contenedor-tabla tabla-ancha">
+        <table class="tabla-reporte">
+          <caption>{{ tituloCursos }}</caption>
+          <thead><tr><th scope="col">Curso</th><th scope="col" class="num">Hombres</th><th scope="col" class="num">Mujeres</th><th scope="col" class="num">Total</th></tr></thead>
+          <tbody>
+            <tr *ngFor="let b of cursos.barras"><th scope="row">{{ b.curso }}</th><td class="num">{{ numero(b.hombres) }}</td><td class="num">{{ numero(b.mujeres) }}</td><td class="num">{{ numero(b.total) }}</td></tr>
+          </tbody>
+        </table>
+        <p class="apoyo nota" *ngIf="cursos.nota">{{ cursos.nota }}</p>
+      </div>
+    </div>
+  </div>
+</section>

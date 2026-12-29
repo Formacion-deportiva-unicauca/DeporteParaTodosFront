@@ -1,0 +1,73 @@
+:host { display: block; }
+.graficas { margin-bottom: 1.5rem; padding: 1rem 1.25rem 1.25rem; border-radius: var(--radio-tarjeta); background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12); }
+.cabecera { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; }
+.titulo { margin: 0; font-family: var(--fuente-titulos); font-size: var(--texto-h6); font-weight: 700; color: var(--color-primario); }
+
+.btn-secundario { display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem; min-height: 44px; padding: 0 1.25rem; border: 2px solid var(--color-primario); border-radius: var(--radio-total); background: #fff;
+  font-family: var(--fuente-cuerpo); font-size: var(--texto-boton-1); font-weight: 600; letter-spacing: 1.25px; text-transform: uppercase; color: var(--color-primario); cursor: pointer; }
+.btn-secundario:hover { background: var(--color-tonal-95); }
+.enlace { min-height: 44px; padding: 0 0.5rem; border: 0; background: transparent; font-family: var(--fuente-titulos); font-size: var(--texto-subtitulo-3); font-weight: 600; color: var(--color-terciario); text-decoration: underline; cursor: pointer; }
+button:focus-visible { outline: 3px solid var(--color-terciario); outline-offset: 2px; }
+
+/* Selector Atenciones | Inscritos: el mismo estilo del selector Género | Vínculo */
+.selector-vista { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; margin-top: 0.75rem; }
+.etiqueta-vista { font-family: var(--fuente-titulos); font-size: var(--texto-subtitulo-3); font-weight: 600; color: var(--color-primario); }
+.segmentado { display: inline-flex; border: 1px solid var(--color-primario); border-radius: var(--radio-total); overflow: hidden; }
+.segmentado button { min-height: 44px; padding: 0 1.1rem; border: 0; background: #fff; font-family: var(--fuente-titulos); font-size: var(--texto-subtitulo-3); font-weight: 600; color: var(--color-primario); cursor: pointer; }
+.segmentado button + button { border-left: 1px solid var(--color-primario); }
+.segmentado button[aria-pressed="true"] { background: var(--color-primario); color: var(--color-sobre-primario); }
+.segmentado button:focus-visible { outline: 3px solid var(--color-terciario); outline-offset: -3px; }
+.frase { margin: 0.5rem 0 1rem; font-size: var(--texto-cuerpo-3); color: var(--color-neutro-texto); }
+
+.estado { display: flex; flex-direction: column; align-items: center; gap: 0.5rem; margin: 1rem 0; padding: 1.5rem 1rem; text-align: center; font-size: var(--texto-cuerpo-2); color: var(--color-neutro-texto); }
+
+/* Tarjetas */
+.rejilla, .rejilla-tablas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; }
+.tarjeta { min-width: 0; padding: 1rem 1.25rem; border: 1px solid var(--color-borde-suave); border-radius: var(--radio-tarjeta); }
+.tarjeta-ancha, .tabla-ancha { grid-column: 1 / -1; }
+.pregunta { margin: 0; font-family: var(--fuente-titulos); font-size: var(--texto-subtitulo-1); font-weight: 700; color: var(--color-primario); }
+.apoyo { margin: 0.25rem 0 0.75rem; font-size: var(--texto-caption); color: var(--color-neutro-texto); }
+
+/* Donas */
+.dona-caja { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 1rem 1.5rem; }
+.dona { position: relative; flex: 0 0 auto; width: 170px; height: 170px; }
+.dona svg { display: block; width: 100%; height: 100%; }
+.dona circle { fill: none; }
+.dona .pista { stroke: var(--color-borde-suave); }
+.dona .separador { stroke: #fff; stroke-width: 2px; vector-effect: non-scaling-stroke; }
+.centro { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+.centro strong { font-family: var(--fuente-titulos); font-size: var(--texto-h5); font-weight: 700; line-height: 1.1; color: var(--color-primario); }
+.centro span { font-size: var(--texto-overline); color: var(--color-neutro-texto); }
+.leyenda { display: flex; flex-direction: column; gap: 0.35rem; margin: 0; padding: 0; list-style: none; font-size: var(--texto-cuerpo-3); color: var(--color-neutro-texto); }
+.leyenda li { display: flex; align-items: center; gap: 0.5rem; }
+.leyenda-genero { flex-direction: row; flex-wrap: wrap; gap: 0.25rem 1.25rem; margin-bottom: 0.75rem; }
+.muestra { flex: 0 0 auto; width: 14px; height: 14px; border-radius: 3px; }
+
+/* Barras horizontales: grosor fijo, la altura depende del número de cursos */
+.barras { display: flex; flex-direction: column; gap: 0.6rem; }
+.fila-barra { display: grid; grid-template-columns: minmax(0, 14rem) minmax(0, 1fr); align-items: center; gap: 0.75rem; }
+.nombre-curso { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--texto-cuerpo-3); color: var(--color-neutro-texto); }
+.pista-barra { display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
+.barra { display: flex; flex: 0 0 auto; height: 26px; min-width: 2px; overflow: hidden; border-radius: 4px; }
+.segmento { display: flex; flex-basis: 0; align-items: center; justify-content: center; min-width: 0; overflow: hidden; font-size: var(--texto-overline); font-weight: 600; color: #fff; white-space: nowrap; }
+.segmento + .segmento { border-left: 2px solid #fff; }
+.total-barra { flex: 0 0 auto; width: 3rem; font-size: var(--texto-cuerpo-3); font-weight: 700; font-variant-numeric: tabular-nums; color: var(--color-primario); }
+.nota { margin: 0.75rem 0 0; }
+
+/* Tablas equivalentes */
+.contenedor-tabla { min-width: 0; overflow-x: auto; }
+.tabla-reporte { width: 100%; border-collapse: collapse; font-size: var(--texto-cuerpo-2); }
+.tabla-reporte caption { padding: 0.75rem; text-align: left; font-weight: 700; color: var(--color-primario); }
+.tabla-reporte th, .tabla-reporte td { padding: 0.7rem 0.75rem; border-bottom: 1px solid var(--color-borde-suave); text-align: left; color: var(--color-neutro-texto); }
+.tabla-reporte thead th { border-bottom: 2px solid var(--color-primario); background: var(--color-neutro-hover); font-family: var(--fuente-titulos); font-weight: 700; color: var(--color-primario); white-space: nowrap; }
+.tabla-reporte .num { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* Celular: tarjetas apiladas, leyendas bajo las donas y nombres largos cortados con puntos suspensivos */
+@media (max-width: 767.98px) {
+  .graficas { padding: 0.75rem; }
+  .rejilla, .rejilla-tablas { grid-template-columns: minmax(0, 1fr); }
+  .tarjeta { padding: 0.75rem; }
+  .dona-caja { flex-direction: column; align-items: center; }
+  .leyenda { align-self: stretch; }
+  .fila-barra { grid-template-columns: minmax(0, 1fr); gap: 0.15rem; }
+}

@@ -36,11 +36,11 @@
 .btn-secundario:hover:not(:disabled) { background: var(--color-tonal-95); }
 .btn-principal:disabled, .btn-secundario:disabled { border-color: #c9c9d1; background: #e9e9ee; color: #6b6b78; cursor: not-allowed; }
 .btn-principal:focus-visible, .btn-secundario:focus-visible, .btn-texto:focus-visible, summary:focus-visible, .control:focus-visible,
-.casilla:focus-visible, a:focus-visible { outline: 3px solid var(--color-terciario); outline-offset: 2px; }
+a:focus-visible { outline: 3px solid var(--color-terciario); outline-offset: 2px; }
 
 /* Filtros */
 /* Tarjetas blancas */
-.filtros, .cifra, .vacio, .graficas, .tabla-container { border-radius: var(--radio-tarjeta); background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12); }
+.filtros, .cifra, .vacio { border-radius: var(--radio-tarjeta); background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12); }
 .filtros { margin-bottom: 1rem; padding: 1rem 1.25rem 1.25rem; }
 .filtros-cabecera { display: flex; align-items: baseline; gap: 0.75rem; margin-bottom: 0.75rem; }
 .filtros-campos { display: grid; grid-template-columns: minmax(0, 0.9fr) repeat(2, minmax(0, 1fr)) minmax(0, 1.4fr); gap: 1rem; }
@@ -49,8 +49,6 @@
 .control { width: 100%; min-height: 52px; padding: 0 0.75rem; border: 1px solid #9a9aa6; border-radius: var(--radio-campo); background: #fff; font: inherit; color: var(--color-neutro-texto); }
 .ayuda { display: block; margin: 0.25rem 0 0; font-size: var(--texto-caption); color: var(--color-neutro-texto); }
 [hidden] { display: none !important; }
-.casilla-etiqueta { display: inline-flex; align-items: center; gap: 0.4rem; min-height: 36px; font-size: var(--texto-cuerpo-3); font-weight: 400 !important; color: var(--color-neutro-texto) !important; cursor: pointer; }
-.casilla { width: 22px; height: 22px; accent-color: var(--color-primario); cursor: pointer; }
 .filtros-acciones { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1rem; }
 
 /* Más filtros: botón de texto con contador y panel plegable */
@@ -90,30 +88,6 @@
 .calidad mat-icon { flex-shrink: 0; }
 .calidad ul { margin: 0.2rem 0 0; padding-left: 1.1rem; }
 
-/* Gráficas */
-.graficas { margin-bottom: 1.5rem; padding: 1rem 1.25rem 1.25rem; }
-.graficas-cabecera { display: flex; align-items: center; flex-wrap: wrap; gap: 0.75rem 1.5rem; margin-bottom: 0.75rem; }
-.graficas-cabecera .btn-secundario { margin-left: auto; }
-.medida { display: flex; gap: 1rem; margin: 0; padding: 0; border: 0; }
-.leyenda, .resumen-dona { display: flex; gap: 0.25rem 1.25rem; margin: 0 0 0.5rem; padding: 0; list-style: none; font-size: var(--texto-caption); color: var(--color-neutro-texto); }
-.leyenda li, .resumen-dona li { display: inline-flex; align-items: center; gap: 0.4rem; }
-.muestra { width: 14px; height: 14px; }
-.hombres { background: #0051c6; }
-.mujeres { background: #ec6c1f; }
-.resumen-dona { flex-wrap: wrap; justify-content: center; margin: 0.25rem 0 0; }
-.grafica { margin: 0; }
-.grafica-ancha { grid-column: 1 / -1; }
-.grafica figcaption { margin-bottom: 0.25rem; font-family: var(--fuente-titulos); font-weight: 600; color: var(--color-primario); }
-.lienzo { width: 100%; min-width: 0; }
-.rejilla-graficas, .rejilla-tablas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; }
-
-/* Tablas */
-.tabla-container { overflow-x: auto; }
-.tabla-reporte { width: 100%; border-collapse: collapse; }
-.tabla-reporte caption { padding: 0.75rem; text-align: left; font-weight: 700; color: var(--color-primario); }
-.tabla-reporte th, .tabla-reporte td { padding: 0.7rem 0.75rem; border-bottom: 1px solid #e3e3e8; text-align: left; color: var(--color-neutro-texto); }
-.tabla-reporte thead th { border-bottom: 2px solid var(--color-primario); background: #fafafc; font-family: var(--fuente-titulos); font-weight: 700; color: var(--color-primario); white-space: nowrap; }
-.tabla-reporte .num { text-align: right; font-variant-numeric: tabular-nums; }
 .nota { font-size: var(--texto-caption); color: var(--color-neutro-texto); }
 .como-se-calcula { margin-top: 0.75rem; }
 .como-se-calcula summary { display: flex; align-items: center; min-height: 44px; font-family: var(--fuente-titulos); font-weight: 600; color: var(--color-primario); cursor: pointer; }

@@ -25,7 +25,7 @@ button:focus-visible, .vista-tabla:focus-visible, .agrupar input:focus-visible {
 
 /* Tabla: mismo estilo que el resumen por instructor */
 .vista-tabla { overflow-x: auto; }
-.tabla { width: 100%; min-width: 960px; border-collapse: separate; border-spacing: 0; font-size: var(--texto-cuerpo-2); }
+.tabla { width: 100%; min-width: 860px; border-collapse: separate; border-spacing: 0; font-size: var(--texto-cuerpo-2); }
 .tabla th, .tabla td { padding: 0.6rem 0.6rem; border-bottom: 1px solid var(--color-borde-suave); background-color: #fff; text-align: left; color: var(--color-neutro-texto); }
 .tabla thead th { background-color: var(--color-neutro-hover); color: var(--color-primario); font-family: var(--fuente-titulos); font-size: var(--texto-subtitulo-3); font-weight: 700; white-space: nowrap; }
 .tabla thead tr:first-child th { border-bottom: 1px solid var(--color-borde-suave); }
