@@ -4,6 +4,9 @@ import { ReporteMensualService } from 'src/app/services/reporte-mensual.service'
 import { ListadoInscritosDTO } from 'src/app/Models/DTOs/listado-inscritos-dto';
 import { GraficasMesComponent } from './graficas-mes.component';
 import { FilaReporteDTO, ReporteMensualDTO } from 'src/app/Models/DTOs/reporte-mensual-dto';
+import { MesTendenciaDTO, TendenciaDTO } from 'src/app/Models/DTOs/tendencia-dto';
+import { EstadoTendencia, estadoTendenciaInicial } from 'src/app/shared/graficas-tendencia.util';
+import { filtrosVacios } from 'src/app/shared/reporte-mensual.util';
 
 /** Datos ficticios. */
 const fila = (curso: string, ah: number, am: number, ih = ah, im = am): FilaReporteDTO => ({
@@ -28,6 +31,20 @@ const listado = (atenciones: number[]): ListadoInscritosDTO => ({
   personas: atenciones.map((a, i) => ({ nombreCompleto: `Estudiante Ficticio ${i + 1}`, vinculo: 'Estudiante', programa: null, grupo: null, atenciones: a })),
 });
 
+/** Serie ficticia de n meses que termina en octubre de 2026: inscritos (h, m) y atenciones (h, m) los fija la función. */
+const serie = (n: number, valores: (i: number) => { ins: [number, number]; ate: [number, number] } = i => ({ ins: [10 + i, 8], ate: [20 + i, 10] })): TendenciaDTO => ({
+  meses: Array.from({ length: n }, (_, i): MesTendenciaDTO => {
+    const k = 10 - (n - 1 - i);
+    const v = valores(i);
+    return {
+      anio: k > 0 ? 2026 : 2025, mes: k > 0 ? k : k + 12,
+      inscritos: { hombres: v.ins[0], mujeres: v.ins[1], sinDato: 0, total: v.ins[0] + v.ins[1] },
+      atenciones: { hombres: v.ate[0], mujeres: v.ate[1], sinDato: 0, total: v.ate[0] + v.ate[1] },
+      personasDistintasInscritas: 0, personasDistintasAtendidas: 0,
+    };
+  }),
+});
+
 describe('GraficasMesComponent', () => {
   let fixture: ComponentFixture<GraficasMesComponent>;
   let el: HTMLElement;
@@ -36,6 +53,7 @@ describe('GraficasMesComponent', () => {
   const q = <T extends HTMLElement>(sel: string): T => el.querySelector(sel) as T;
   const qa = (sel: string): HTMLElement[] => Array.from(el.querySelectorAll(sel)) as HTMLElement[];
   const detectar = (): void => fixture.detectChanges();
+  const tarjetas = (): HTMLElement[] => qa('article.tarjeta:not([aria-labelledby=g-tendencia])');
   const boton = (): HTMLButtonElement => q('.cabecera .btn-secundario');
   const cambiar = (r: ReporteMensualDTO | null, agrupar = false): void => {
     componente.reporte = r;
@@ -48,7 +66,8 @@ describe('GraficasMesComponent', () => {
   let servicio: jasmine.SpyObj<ReporteMensualService>;
 
   beforeEach(() => {
-    servicio = jasmine.createSpyObj('ReporteMensualService', ['getInscritosCurso']);
+    servicio = jasmine.createSpyObj('ReporteMensualService', ['getInscritosCurso', 'getTendencia']);
+    servicio.getTendencia.and.callFake((_f, meses) => of(serie(meses)));
     servicio.getInscritosCurso.and.returnValue(of(listado([])));
     TestBed.configureTestingModule({ providers: [{ provide: ReporteMensualService, useValue: servicio }] });
     fixture = TestBed.createComponent(GraficasMesComponent);
@@ -59,10 +78,10 @@ describe('GraficasMesComponent', () => {
   describe('sección cerrada al entrar', () => {
     it('empieza cerrada, con el botón "Ver gráficos" y aria-expanded en false', () => {
       cambiar(reporte());
-      expect(q('#titulo-graficas').textContent).toContain('Gráficas del mes');
+      expect(q('#titulo-graficas').textContent).toContain('Gráficas');
       expect(boton().textContent).toContain('Ver gráficos');
       expect(boton().getAttribute('aria-expanded')).toBe('false');
-      expect(qa('.tarjeta')).toHaveSize(0);
+      expect(tarjetas()).toHaveSize(0);
       expect(q('.segmentado')).toBeNull();
     });
 
@@ -72,9 +91,9 @@ describe('GraficasMesComponent', () => {
       expect(boton().textContent).toContain('Ocultar gráficos');
       expect(boton().getAttribute('aria-expanded')).toBe('true');
       expect(boton().getAttribute('aria-controls')).toBe(q('.cabecera + div').id);
-      expect(qa('.tarjeta')).toHaveSize(3);
+      expect(tarjetas()).toHaveSize(3);
       abrir();
-      expect(qa('.tarjeta')).toHaveSize(0);
+      expect(tarjetas()).toHaveSize(0);
     });
 
     it('no guarda nada en el navegador', () => {
@@ -87,7 +106,7 @@ describe('GraficasMesComponent', () => {
 
   describe('selector Atenciones | Inscritos', () => {
     beforeEach(() => { cambiar(reporte()); abrir(); });
-    const botonesMedida = (): HTMLButtonElement[] => qa('.segmentado button') as HTMLButtonElement[];
+    const botonesMedida = (): HTMLButtonElement[] => qa('.selector-vista .segmentado button') as HTMLButtonElement[];
 
     it('usa el mismo selector segmentado de Género | Vínculo, con la frase de la opción elegida', () => {
       expect(botonesMedida().map(b => b.textContent!.trim())).toEqual(['Atenciones', 'Inscritos']);
@@ -120,19 +139,19 @@ describe('GraficasMesComponent', () => {
     beforeEach(() => { cambiar(reporte()); abrir(); });
 
     it('cada una tiene un título en forma de pregunta y una línea de apoyo', () => {
-      expect(qa('.tarjeta .pregunta').map(t => t.textContent!.trim())).toEqual(['¿Quién participa?', '¿De qué vínculo son?', '¿Qué cursos tienen más atenciones?']);
-      qa('.tarjeta').forEach(t => expect(t.querySelector('.apoyo')!.textContent!.trim().length).toBeGreaterThan(10));
+      expect(qa('.tarjeta:not([aria-labelledby=g-tendencia]) .pregunta').map(t => t.textContent!.trim())).toEqual(['¿Quién participa?', '¿De qué vínculo son?', '¿Qué cursos tienen más atenciones?']);
+      tarjetas().forEach(t => expect(t.querySelector('.apoyo')!.textContent!.trim().length).toBeGreaterThan(10));
     });
 
     it('la dona de género lleva el total en el centro y la leyenda con cifra y porcentaje que suman 100', () => {
-      const dona = qa('.tarjeta')[0];
+      const dona = tarjetas()[0];
       expect(dona.querySelector('.centro strong')!.textContent!.trim()).toBe('177');
       const leyenda = Array.from(dona.querySelectorAll('.leyenda li')).map(l => l.textContent!.trim());
       expect(leyenda).toEqual(['Hombres · 105 · 59 %', 'Mujeres · 72 · 41 %']);
     });
 
     it('la dona de vínculo muestra las categorías en 0 en la leyenda, pero sin porción, y separa las porciones con una línea de 2 px', () => {
-      const tarjeta = qa('.tarjeta')[1];
+      const tarjeta = tarjetas()[1];
       expect(Array.from(tarjeta.querySelectorAll('.leyenda li')).map(l => l.textContent!.trim()))
         .toEqual(['Estudiante · 120 · 68 %', 'Docente · 57 · 32 %', 'Administrativo · 0 · 0 %', 'Contratista · 0 · 0 %']);
       expect(tarjeta.querySelectorAll('circle.rebanada')).toHaveSize(2);
@@ -145,9 +164,9 @@ describe('GraficasMesComponent', () => {
 
     it('con "Agrupar como Funcionarios" la dona de vínculo muestra Estudiante y Funcionarios', () => {
       cambiar(reporte(undefined, { porVinculo: [{ vinculo: 'Estudiante', inscritos: 20, atenciones: 120 }, { vinculo: 'Funcionarios', inscritos: 10, atenciones: 57 }] }), true);
-      expect(Array.from(qa('.tarjeta')[1].querySelectorAll('.leyenda li')).map(l => l.textContent!.trim()))
+      expect(Array.from(tarjetas()[1].querySelectorAll('.leyenda li')).map(l => l.textContent!.trim()))
         .toEqual(['Estudiante · 120 · 68 %', 'Funcionarios · 57 · 32 %']);
-      expect(qa('.tarjeta')[1].querySelector('.apoyo')!.textContent).toContain('funcionarios');
+      expect(tarjetas()[1].querySelector('.apoyo')!.textContent).toContain('funcionarios');
     });
 
     it('las barras: una por curso, de mayor a menor, divididas en Hombres y Mujeres, con el total al final', () => {
@@ -226,7 +245,7 @@ describe('GraficasMesComponent', () => {
       expect(enlace().textContent!.trim()).toBe('Ver como tabla');
       enlace().click();
       detectar();
-      expect(qa('.tarjeta')).toHaveSize(0);
+      expect(tarjetas()).toHaveSize(0);
       expect(enlace().textContent!.trim()).toBe('Ver gráficos');
       expect(enlace().getAttribute('aria-pressed')).toBe('true');
       const tablas = qa('table');
@@ -239,7 +258,7 @@ describe('GraficasMesComponent', () => {
       expect(qa('th').every(th => th.hasAttribute('scope'))).toBeTrue();
       enlace().click();
       detectar();
-      expect(qa('.tarjeta')).toHaveSize(3);
+      expect(tarjetas()).toHaveSize(3);
     });
   });
 
@@ -252,7 +271,7 @@ describe('GraficasMesComponent', () => {
       abrir();
       expect(tarjetaFrecuencia()).toBeNull();
       expect(servicio.getInscritosCurso).not.toHaveBeenCalled();
-      expect(qa('.tarjeta')).toHaveSize(3);
+      expect(tarjetas()).toHaveSize(3);
     });
 
     it('con un solo curso la gráfica de cursos sigue y se suma la tarjeta de frecuencia', () => {
@@ -262,7 +281,7 @@ describe('GraficasMesComponent', () => {
       expect(q('#g-cursos')).not.toBeNull();
       expect(qa('.barras .fila-barra')).toHaveSize(1);
       expect(tarjetaFrecuencia()!.textContent).toContain('¿Con qué frecuencia asisten?');
-      expect(qa('.tarjeta')).toHaveSize(4);
+      expect(tarjetas()).toHaveSize(4);
     });
 
     it('no pide nada mientras la sección está cerrada, y lo pide una vez al abrirla, sin grupo', () => {
@@ -391,6 +410,261 @@ describe('GraficasMesComponent', () => {
     });
   });
 
+  describe('tendencia mensual: ¿Cómo vamos frente a los meses anteriores?', () => {
+    const FILTROS = filtrosVacios('2026-10');
+    const tarjeta = (): HTMLElement => q('article[aria-labelledby=g-tendencia]');
+    const columnas = (): HTMLElement[] => qa('article[aria-labelledby=g-tendencia] .columna');
+    const abrirConFiltros = (r = reporte(), f = FILTROS): void => {
+      componente.filtros = f;
+      cambiar(r);
+      abrir();
+    };
+
+    it('la sección se llama "Gráficas" y la tarjeta de tendencia es la primera y ocupa todo el ancho', () => {
+      abrirConFiltros();
+      expect(q('#titulo-graficas').textContent!.trim()).toBe('Gráficas');
+      expect(qa('.rejilla article')[0]).toBe(tarjeta());
+      expect(tarjeta().classList).toContain('tarjeta-ancha');
+      expect(tarjeta().querySelector('.pregunta')!.textContent!.trim()).toBe('¿Cómo vamos frente a los meses anteriores?');
+    });
+
+    it('no pide nada con la sección cerrada y pide una sola vez al abrirla, con los filtros aplicados y 6 meses', () => {
+      componente.filtros = FILTROS;
+      cambiar(reporte());
+      expect(servicio.getTendencia).not.toHaveBeenCalled();
+      abrir();
+      expect(servicio.getTendencia).toHaveBeenCalledOnceWith(FILTROS, 6);
+    });
+
+    it('sin filtros aplicados no pide nada', () => {
+      cambiar(reporte());
+      abrir();
+      expect(servicio.getTendencia).not.toHaveBeenCalled();
+    });
+
+    it('no repite el pedido con la misma combinación: ni al volver a detectar cambios, ni al cerrar y abrir, ni con otro componente que comparta el estado', () => {
+      abrirConFiltros();
+      cambiar(reporte());
+      abrir();
+      abrir();
+      componente.ngOnChanges();
+      expect(servicio.getTendencia).toHaveBeenCalledTimes(1);
+
+      // La sección se vuelve a crear con cada consulta (p. ej. "Agrupar como Funcionarios"): el estado vive en quien la usa.
+      const compartido: EstadoTendencia = componente.tendencia;
+      const otro = TestBed.createComponent(GraficasMesComponent);
+      otro.componentInstance.tendencia = compartido;
+      otro.componentInstance.filtros = { ...FILTROS };
+      otro.componentInstance.reporte = reporte();
+      otro.componentInstance.abierta = true;
+      otro.componentInstance.ngOnChanges();
+      otro.detectChanges();
+      expect(servicio.getTendencia).toHaveBeenCalledTimes(1);
+      expect(otro.nativeElement.querySelectorAll('article[aria-labelledby=g-tendencia] .columna').length).toBe(6);
+    });
+
+    it('vuelve a pedir cuando cambian el mes o cualquier filtro aplicado', () => {
+      abrirConFiltros();
+      componente.filtros = filtrosVacios('2026-09');
+      componente.ngOnChanges();
+      componente.filtros = { ...filtrosVacios('2026-09'), genero: 'F' };
+      componente.ngOnChanges();
+      componente.filtros = { ...filtrosVacios('2026-09'), genero: 'F', curso: { categoria: 'Recreativo', curso: 'Curso uno' } };
+      componente.ngOnChanges();
+      expect(servicio.getTendencia).toHaveBeenCalledTimes(4);
+    });
+
+    it('un cambio de vínculo o de agrupar (que la tendencia no usa) no repite el pedido', () => {
+      abrirConFiltros();
+      componente.filtros = { ...FILTROS, vinculos: ['Docente'], agruparFuncionarios: true };
+      componente.ngOnChanges();
+      expect(servicio.getTendencia).toHaveBeenCalledTimes(1);
+    });
+
+    it('dibuja una barra por mes, del más antiguo al más reciente, con el total sobre cada una', () => {
+      abrirConFiltros();
+      expect(columnas()).toHaveSize(6);
+      expect(columnas().map(c => c.querySelector('.mes-columna')!.textContent!.trim())).toEqual(['may', 'jun', 'jul', 'ago', 'sep', 'oct']);
+      expect(columnas().map(c => c.querySelector('.total-columna')!.textContent!.trim())).toEqual(['30', '31', '32', '33', '34', '35']);
+    });
+
+    it('la barra es una sola por mes, apilada Hombres y Mujeres con los colores de las demás gráficas', () => {
+      abrirConFiltros();
+      const tramos = Array.from(columnas()[5].querySelectorAll('.tramo')) as HTMLElement[];
+      expect(tramos).toHaveSize(2);
+      expect(tramos.map(t => t.style.flexGrow)).toEqual(['10', '25']);
+      expect(tramos[0].style.background).toContain('var(--color-secundario-light)');
+      expect(tramos[1].style.background).toContain('var(--color-primario)');
+      expect(qa('article[aria-labelledby=g-tendencia] .leyenda-genero .muestra').map(m => m.style.background))
+        .toEqual(['var(--color-primario)', 'var(--color-secundario-light)']);
+    });
+
+    it('destaca el mes del reporte: etiqueta en negrita y marca "Mes actual" solo en la última', () => {
+      abrirConFiltros();
+      expect(columnas().filter(c => c.classList.contains('actual'))).toHaveSize(1);
+      expect(columnas()[5].classList).toContain('actual');
+      expect(columnas()[5].querySelector('.marca-actual')!.textContent).toContain('Mes actual');
+      expect(columnas().slice(0, 5).every(c => c.querySelector('.marca-actual')!.textContent!.trim() === '')).toBeTrue();
+      expect(getComputedStyle(columnas()[5].querySelector('.mes-columna')!).fontWeight).toBe('700');
+      expect(getComputedStyle(columnas()[0].querySelector('.mes-columna')!).fontWeight).not.toBe('700');
+    });
+
+    it('con la medida Atenciones usa atenciones, con Inscritos usa inscritos, y el título y la explicación cambian sin pedir de nuevo', () => {
+      abrirConFiltros();
+      expect(tarjeta().textContent).toContain('Atenciones de los últimos 6 meses');
+      expect(columnas()[5].querySelector('.total-columna')!.textContent!.trim()).toBe('35');
+      (qa('.selector-vista .segmentado button')[1] as HTMLButtonElement).click();
+      detectar();
+      expect(tarjeta().textContent).toContain('Inscritos de los últimos 6 meses');
+      expect(tarjeta().textContent).toContain('Inscritos: personas con inscripción vigente durante el mes.');
+      expect(columnas()[5].querySelector('.total-columna')!.textContent!.trim()).toBe('23');
+      expect(servicio.getTendencia).toHaveBeenCalledTimes(1);
+    });
+
+    it('muestra la comparación con el mes anterior de la medida elegida', () => {
+      abrirConFiltros();
+      expect(tarjeta().querySelector('.comparacion')!.textContent!.trim()).toBe('Frente al mes anterior: +1 (+3 %)');
+      (qa('.selector-vista .segmentado button')[1] as HTMLButtonElement).click();
+      detectar();
+      expect(tarjeta().querySelector('.comparacion')!.textContent!.trim()).toBe('Frente al mes anterior: +1 (+5 %)');
+    });
+
+    it('baja: muestra la diferencia negativa; con el mes anterior en 0 dice que no hay datos; igual', () => {
+      servicio.getTendencia.and.returnValue(of(serie(3, i => ({ ins: [10, 10], ate: [[10, 10], [8, 4], [3, 1]][i] as [number, number] }))));
+      abrirConFiltros();
+      expect(tarjeta().querySelector('.comparacion')!.textContent!.trim()).toBe('Frente al mes anterior: -8 (-67 %)');
+      (qa('.selector-vista .segmentado button')[1] as HTMLButtonElement).click();
+      detectar();
+      expect(tarjeta().querySelector('.comparacion')!.textContent!.trim()).toBe('Frente al mes anterior: igual');
+    });
+
+    it('con el mes anterior en 0 no calcula porcentaje', () => {
+      servicio.getTendencia.and.returnValue(of(serie(3, i => ({ ins: [i === 2 ? 5 : 0, 0], ate: [0, 0] }))));
+      abrirConFiltros();
+      (qa('.selector-vista .segmentado button')[1] as HTMLButtonElement).click();
+      detectar();
+      expect(tarjeta().querySelector('.comparacion')!.textContent!.trim()).toBe('Sin datos del mes anterior');
+    });
+
+    it('selector Últimos 6 meses | Últimos 12 meses: empieza en 6, pide 12 una sola vez y dibuja 12 barras', () => {
+      abrirConFiltros();
+      const botones = qa('article[aria-labelledby=g-tendencia] .selector-meses button') as HTMLButtonElement[];
+      expect(botones.map(b => b.textContent!.trim())).toEqual(['Últimos 6 meses', 'Últimos 12 meses']);
+      expect(botones.map(b => b.getAttribute('aria-pressed'))).toEqual(['true', 'false']);
+      expect(tarjeta().querySelector('.pista-desplazar')).toBeNull();
+      botones[1].click();
+      detectar();
+      botones[1].click();
+      detectar();
+      expect(servicio.getTendencia).toHaveBeenCalledTimes(2);
+      expect(servicio.getTendencia.calls.mostRecent().args[1]).toBe(12);
+      expect(columnas()).toHaveSize(12);
+      expect(tarjeta().querySelector('.pista-desplazar')!.textContent).toContain('Deslice');
+      expect(botones.map(b => b.getAttribute('aria-pressed'))).toEqual(['false', 'true']);
+      expect(tarjeta().textContent).toContain('de los últimos 12 meses');
+      // Con 12 meses el año aparece en la primera barra y al cambiar de año.
+      expect(columnas().map(c => c.querySelector('.anio-columna')!.textContent!.trim()).filter(Boolean)).toEqual(['2025', '2026']);
+    });
+
+    it('mientras carga muestra un aviso y no dibuja barras', () => {
+      servicio.getTendencia.and.returnValue(new Subject<TendenciaDTO>());
+      abrirConFiltros();
+      expect(tarjeta().textContent).toContain('Cargando la tendencia');
+      expect(columnas()).toHaveSize(0);
+    });
+
+    it('si falla muestra el error con "Reintentar", que vuelve a pedir', () => {
+      servicio.getTendencia.and.returnValue(throwError(() => ({ status: 500 })));
+      abrirConFiltros();
+      expect(q('article[aria-labelledby=g-tendencia] [role=alert]').textContent).toContain('No se pudo cargar la tendencia');
+      servicio.getTendencia.and.returnValue(of(serie(6)));
+      (q('article[aria-labelledby=g-tendencia] [role=alert] button') as HTMLButtonElement).click();
+      detectar();
+      expect(servicio.getTendencia).toHaveBeenCalledTimes(2);
+      expect(columnas()).toHaveSize(6);
+      expect(q('article[aria-labelledby=g-tendencia] [role=alert]')).toBeNull();
+    });
+
+    it('con 422 explica que los filtros no son válidos', () => {
+      servicio.getTendencia.and.returnValue(throwError(() => ({ status: 422 })));
+      abrirConFiltros();
+      expect(q('article[aria-labelledby=g-tendencia] [role=alert]').textContent).toContain('Los filtros elegidos no son válidos');
+    });
+
+    it('con todos los meses en 0 dice que no hay datos con los filtros aplicados', () => {
+      servicio.getTendencia.and.returnValue(of(serie(6, () => ({ ins: [0, 0], ate: [0, 0] }))));
+      abrirConFiltros();
+      expect(tarjeta().textContent).toContain('Sin datos en estos meses con los filtros aplicados');
+      expect(columnas()).toHaveSize(0);
+      expect(tarjeta().querySelector('.comparacion')).toBeNull();
+    });
+
+    it('la tendencia sigue visible aunque el mes no tenga datos de la medida elegida', () => {
+      abrirConFiltros(reporte([]), FILTROS);
+      expect(tarjeta()).not.toBeNull();
+      expect(columnas()).toHaveSize(6);
+    });
+
+    it('avisa que la tendencia no aplica el filtro de vínculo cuando el reporte lo tiene', () => {
+      abrirConFiltros(reporte(undefined, { filtros: { vinculos: ['Docente'] } as ReporteMensualDTO['filtros'] }));
+      expect(tarjeta().textContent).toContain('no aplica el filtro de vínculo');
+      abrirConFiltros(reporte());
+    });
+
+    it('"Ver como tabla" incluye la tabla de la tendencia: mes, total, hombres y mujeres de la medida elegida', () => {
+      abrirConFiltros();
+      (qa('.selector-vista .enlace')[0] as HTMLButtonElement).click();
+      detectar();
+      const tabla = qa('.rejilla-tablas table')[0];
+      expect(tabla.querySelector('caption')!.textContent).toContain('Atenciones de los últimos 6 meses');
+      expect(Array.from(tabla.querySelectorAll('thead th')).map(t => t.textContent!.trim())).toEqual(['Mes', 'Total', 'Hombres', 'Mujeres']);
+      const filas = Array.from(tabla.querySelectorAll('tbody tr')).map(f => Array.from(f.children).map(c => c.textContent!.trim()));
+      expect(filas).toHaveSize(6);
+      expect(filas[0]).toEqual(['mayo de 2026', '30', '20', '10']);
+      expect(filas[5]).toEqual(['octubre de 2026 (mes actual)', '35', '25', '10']);
+      (qa('.selector-vista .segmentado button')[1] as HTMLButtonElement).click();
+      detectar();
+      expect(Array.from(qa('.rejilla-tablas table')[0].querySelectorAll('tbody tr')[5].children).map(c => c.textContent!.trim()))
+        .toEqual(['octubre de 2026 (mes actual)', '23', '15', '8']);
+    });
+
+    it('la tabla agrega la columna "Sin dato de género" solo si algún mes la trae', () => {
+      const conSinDato = serie(6);
+      conSinDato.meses[5].atenciones = { hombres: 25, mujeres: 10, sinDato: 4, total: 39 };
+      servicio.getTendencia.and.returnValue(of(conSinDato));
+      abrirConFiltros();
+      (qa('.selector-vista .enlace')[0] as HTMLButtonElement).click();
+      detectar();
+      expect(Array.from(qa('.rejilla-tablas table')[0].querySelectorAll('thead th')).map(t => t.textContent!.trim())).toContain('Sin dato de género');
+    });
+
+    it('accesibilidad: la gráfica es una imagen con aria-label que resume la serie, y la región se desplaza con el teclado', () => {
+      abrirConFiltros();
+      const imagen = q('article[aria-labelledby=g-tendencia] .columnas[role=img]');
+      const etiqueta = imagen.getAttribute('aria-label')!;
+      expect(etiqueta).toContain('mayo de 2026: 30 atenciones, 20 hombres y 10 mujeres');
+      expect(etiqueta).toContain('octubre de 2026 (mes actual): 35 atenciones, 25 hombres y 10 mujeres');
+      const region = q('article[aria-labelledby=g-tendencia] .region-tendencia');
+      expect(region.getAttribute('tabindex')).toBe('0');
+      expect(getComputedStyle(region).overflowX).toBe('auto');
+    });
+
+    it('el texto de la tarjeta nunca baja de 12 px y no usa colores de error (naranja)', () => {
+      abrirConFiltros();
+      const textos = qa('article[aria-labelledby=g-tendencia] .pregunta, .subtitulo-tendencia, .apoyo, .comparacion, .total-columna, .mes-columna, .anio-columna, .marca-actual, .selector-meses button, .leyenda li');
+      expect(textos.length).toBeGreaterThan(10);
+      textos.forEach(t => expect(parseFloat(getComputedStyle(t).fontSize)).toBeGreaterThanOrEqual(12));
+      const html = tarjeta().innerHTML;
+      expect(html).not.toMatch(/color-error|ed7d31|pdi-1|ff6c08/i);
+    });
+
+    it('no guarda nada en el navegador', () => {
+      spyOn(Storage.prototype, 'setItem');
+      abrirConFiltros();
+      expect(Storage.prototype.setItem).not.toHaveBeenCalled();
+    });
+  });
+
   describe('estados', () => {
     it('sin datos en la medida elegida lo dice en lugar de dibujar una gráfica en cero', () => {
       const t = { ...reporte().totales!, atencionesHombres: 0, atencionesMujeres: 0, atencionesTotal: 0 };
@@ -398,7 +672,7 @@ describe('GraficasMesComponent', () => {
       abrir();
       expect(q('.estado').textContent).toContain('No hay atenciones en este mes');
       expect(q('.estado').textContent).toContain('Cambie a Inscritos');
-      expect(qa('.tarjeta')).toHaveSize(0);
+      expect(tarjetas()).toHaveSize(0);
       expect(qa('.dona[role=img], .barras[role=img]')).toHaveSize(0);
       expect(q('.selector-vista .enlace')).toBeNull();
     });
@@ -407,14 +681,14 @@ describe('GraficasMesComponent', () => {
       cambiar(null);
       abrir();
       expect(q('.estado').textContent).toContain('Cargando');
-      expect(qa('.tarjeta')).toHaveSize(0);
+      expect(tarjetas()).toHaveSize(0);
     });
 
     it('avisa cuántas personas no tienen dato de género, sin graficarlas', () => {
       const t = { ...reporte().totales!, atencionesTotal: 180 };
       cambiar(reporte(undefined, { totales: t }));
       abrir();
-      expect(qa('.tarjeta')[0].textContent).toContain('Sin dato de género: 3');
+      expect(tarjetas()[0].textContent).toContain('Sin dato de género: 3');
     });
   });
 });

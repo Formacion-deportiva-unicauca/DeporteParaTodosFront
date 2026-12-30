@@ -113,6 +113,28 @@ describe('ReporteMensualService', () => {
     req.flush({});
   });
 
+  it('tendencia: mismos filtros del reporte más meses, sin vínculo ni agruparFuncionarios', () => {
+    servicio.getTendencia({ mes: '2026-11', disciplina: 'Baloncesto', modalidad: 'Recreativo', publico: 'MIXTO', vinculos: ['Docente'],
+      agruparFuncionarios: true, genero: 'F', facultad: 'Salud', curso: { categoria: 'Recreativo', curso: 'Baloncesto masculino' }, programa: 'Programa ficticio A' }, 12).subscribe();
+    const req = http.expectOne(r => r.url === `${environment.apiUrl}/reportes/mensual/tendencia`);
+    expect(req.request.method).toBe('GET');
+    expect(req.request.params.keys().sort()).toEqual(['anio', 'categoria', 'curso', 'disciplina', 'facultad', 'genero', 'mes', 'meses', 'modalidad', 'programa', 'publico']);
+    expect(req.request.params.get('anio')).toBe('2026');
+    expect(req.request.params.get('mes')).toBe('11');
+    expect(req.request.params.get('meses')).toBe('12');
+    expect(req.request.params.get('categoria')).toBe('Recreativo');
+    expect(req.request.params.get('curso')).toBe('Baloncesto masculino');
+    req.flush({ meses: [] });
+  });
+
+  it('tendencia: sin filtros solo manda anio, mes y meses', () => {
+    servicio.getTendencia(filtrosVacios('2026-10'), 6).subscribe(t => expect(t.meses).toEqual([]));
+    const req = http.expectOne(r => r.url === `${environment.apiUrl}/reportes/mensual/tendencia`);
+    expect(req.request.params.keys().sort()).toEqual(['anio', 'mes', 'meses']);
+    expect(req.request.params.get('meses')).toBe('6');
+    req.flush({ meses: [] });
+  });
+
   it('pide las opciones de los filtros', () => {
     servicio.getOpciones().subscribe(o => expect(o.primerMes).toBe('2026-10'));
     const req = http.expectOne(`${environment.apiUrl}/reportes/mensual/opciones`);

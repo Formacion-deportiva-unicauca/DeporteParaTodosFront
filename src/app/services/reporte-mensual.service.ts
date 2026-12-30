@@ -3,6 +3,7 @@ import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { ConsultaListado, ListadoInscritosDTO } from '../Models/DTOs/listado-inscritos-dto';
+import { TendenciaDTO } from '../Models/DTOs/tendencia-dto';
 import { ResumenDeporteInstructorDTO } from '../Models/DTOs/resumen-deporte-instructor-dto';
 import { ConsultaOpciones, FiltrosReporte, OpcionesReporteDTO, ReporteMensualDTO } from '../Models/DTOs/reporte-mensual-dto';
 
@@ -23,6 +24,11 @@ export class ReporteMensualService {
   /** Resumen por deporte e instructor con los mismos filtros del reporte (el endpoint no acepta vínculo ni agruparFuncionarios). */
   getResumenDeporteInstructor(filtros: FiltrosReporte): Observable<ResumenDeporteInstructorDTO> {
     return this.http.get<ResumenDeporteInstructorDTO>(`${this.apiUrl}/reportes/mensual/resumen-deporte-instructor`, { params: this.parametrosBase(filtros) });
+  }
+
+  /** Serie de los últimos `meses` (2 a 12) hasta el mes de los filtros, con los mismos filtros del reporte; el endpoint no usa vínculo ni agruparFuncionarios. */
+  getTendencia(filtros: FiltrosReporte, meses: number): Observable<TendenciaDTO> {
+    return this.http.get<TendenciaDTO>(`${this.apiUrl}/reportes/mensual/tendencia`, { params: this.parametrosBase(filtros).set('meses', meses) });
   }
 
   private parametrosBase(filtros: FiltrosReporte): HttpParams {

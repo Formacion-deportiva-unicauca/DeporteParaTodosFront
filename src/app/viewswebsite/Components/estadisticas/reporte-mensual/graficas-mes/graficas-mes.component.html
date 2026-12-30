@@ -20,7 +20,7 @@
 
 <section class="graficas" aria-labelledby="titulo-graficas">
   <div class="cabecera">
-    <h2 id="titulo-graficas" class="titulo">Gráficas del mes</h2>
+    <h2 id="titulo-graficas" class="titulo">Gráficas</h2>
     <button type="button" class="btn-secundario" [attr.aria-expanded]="abierta" [attr.aria-controls]="idSeccion" (click)="alternarSeccion()">
       <mat-icon aria-hidden="true">{{ abierta ? 'expand_less' : 'bar_chart' }}</mat-icon>
       {{ abierta ? 'Ocultar gráficos' : 'Ver gráficos' }}
@@ -34,7 +34,7 @@
         <button type="button" [attr.aria-pressed]="medida === 'atenciones'" (click)="elegirMedida('atenciones')">Atenciones</button>
         <button type="button" [attr.aria-pressed]="medida === 'inscritos'" (click)="elegirMedida('inscritos')">Inscritos</button>
       </div>
-      <button type="button" class="enlace" *ngIf="hayDatos" [attr.aria-pressed]="verTabla" (click)="alternarTabla()">
+      <button type="button" class="enlace" *ngIf="hayDatos || datosTend.hayDatos" [attr.aria-pressed]="verTabla" (click)="alternarTabla()">
         {{ verTabla ? 'Ver gráficos' : 'Ver como tabla' }}
       </button>
     </div>
@@ -48,22 +48,70 @@
       {{ medida === 'atenciones' ? 'Cambie a Inscritos para ver las inscripciones.' : 'Cambie a Atenciones para ver las asistencias.' }}
     </p>
 
-    <!-- Tres tarjetas -->
-    <div class="rejilla" *ngIf="reporte && hayDatos && !verTabla">
-      <article class="tarjeta" aria-labelledby="g-genero">
+    <!-- Tarjetas: la tendencia primero y a todo el ancho -->
+    <div class="rejilla" *ngIf="reporte && !verTabla">
+      <article class="tarjeta tarjeta-ancha" aria-labelledby="g-tendencia">
+        <h3 id="g-tendencia" class="pregunta">¿Cómo vamos frente a los meses anteriores?</h3>
+        <p class="subtitulo-tendencia">{{ tituloTendencia }}</p>
+        <p class="apoyo">{{ fraseTendencia }}</p>
+        <div class="selector-meses">
+          <span id="etiqueta-meses" class="etiqueta-vista">Periodo:</span>
+          <div class="segmentado" role="group" aria-labelledby="etiqueta-meses">
+            <button type="button" *ngFor="let n of opcionesMeses" [attr.aria-pressed]="tendencia.meses === n" (click)="elegirMeses(n)">Últimos {{ n }} meses</button>
+          </div>
+        </div>
+        <output class="estado" *ngIf="tendencia.estado === 'cargando'" aria-busy="true">Cargando la tendencia…</output>
+        <div class="estado estado-error" *ngIf="tendencia.estado === 'error'" role="alert">
+          <mat-icon aria-hidden="true" fontSet="material-icons-outlined">error_outline</mat-icon>
+          <p>{{ tendencia.filtrosInvalidos ? 'Los filtros elegidos no son válidos para la tendencia. Revise el mes y el curso, o limpie los filtros.' : 'No se pudo cargar la tendencia.' }}</p>
+          <button type="button" class="btn-secundario" (click)="cargarTendencia()">Reintentar</button>
+        </div>
+        <ng-container *ngIf="tendencia.estado === 'listo'">
+          <p class="estado" *ngIf="!datosTend.hayDatos">Sin datos en estos meses con los filtros aplicados</p>
+          <ng-container *ngIf="datosTend.hayDatos">
+            <p class="comparacion" [attr.data-tipo]="datosTend.comparacion.tipo">{{ datosTend.comparacion.texto }}</p>
+            <ul class="leyenda leyenda-genero" aria-label="Colores por género">
+              <li><span class="muestra" aria-hidden="true" [style.background]="colores.hombres"></span>Hombres</li>
+              <li><span class="muestra" aria-hidden="true" [style.background]="colores.mujeres"></span>Mujeres</li>
+              <li *ngIf="datosTend.haySinDato"><span class="muestra" aria-hidden="true" [style.background]="colores.sinDato"></span>Sin dato de género</li>
+            </ul>
+            <p class="apoyo pista-desplazar" *ngIf="tendencia.meses === 12">Deslice hacia los lados para ver todos los meses.</p>
+            <div class="region-tendencia" role="region" tabindex="0" aria-label="Barras por mes; se desplaza en horizontal si no caben">
+              <div class="columnas" role="img" [attr.aria-label]="'Barras de ' + palabraMedida + ' por mes, del más antiguo al más reciente. ' + datosTend.resumen">
+                <div class="columna" *ngFor="let b of datosTend.barras" [class.actual]="b.actual" aria-hidden="true">
+                  <div class="zona-barra">
+                    <span class="total-columna">{{ numero(b.total) }}</span>
+                    <div class="barra-vertical" [style.--f]="b.fraccion">
+                      <span class="tramo" *ngIf="b.mujeres > 0" [style.flex-grow]="b.mujeres" [style.background]="colores.mujeres"></span>
+                      <span class="tramo" *ngIf="b.sinDato > 0" [style.flex-grow]="b.sinDato" [style.background]="colores.sinDato"></span>
+                      <span class="tramo" *ngIf="b.hombres > 0" [style.flex-grow]="b.hombres" [style.background]="colores.hombres"></span>
+                    </div>
+                  </div>
+                  <span class="mes-columna">{{ b.etiqueta }}</span>
+                  <span class="anio-columna">{{ b.anioVisible }}</span>
+                  <span class="marca-actual">{{ b.actual ? 'Mes actual' : '' }}</span>
+                </div>
+              </div>
+            </div>
+            <p class="apoyo nota" *ngIf="avisoVinculo">La tendencia no aplica el filtro de vínculo: muestra a todos los vínculos.</p>
+          </ng-container>
+        </ng-container>
+      </article>
+
+      <article class="tarjeta" aria-labelledby="g-genero" *ngIf="hayDatos">
         <h3 id="g-genero" class="pregunta">¿Quién participa?</h3>
         <p class="apoyo">Hombres y mujeres, según el registro del perfil.</p>
         <ng-container *ngTemplateOutlet="plantillaDona; context: { datos: genero, separadores: separadoresGenero, nombre: 'por género' }"></ng-container>
         <p class="apoyo" *ngIf="sinGenero > 0">Sin dato de género: {{ numero(sinGenero) }} (no se grafican).</p>
       </article>
 
-      <article class="tarjeta" aria-labelledby="g-vinculo">
+      <article class="tarjeta" aria-labelledby="g-vinculo" *ngIf="hayDatos">
         <h3 id="g-vinculo" class="pregunta">¿De qué vínculo son?</h3>
         <p class="apoyo">{{ apoyoVinculo }}</p>
         <ng-container *ngTemplateOutlet="plantillaDona; context: { datos: vinculo, separadores: separadoresVinculo, nombre: 'por vínculo' }"></ng-container>
       </article>
 
-      <article class="tarjeta tarjeta-ancha" aria-labelledby="g-cursos">
+      <article class="tarjeta tarjeta-ancha" aria-labelledby="g-cursos" *ngIf="hayDatos">
         <h3 id="g-cursos" class="pregunta">{{ tituloCursos }}</h3>
         <p class="apoyo">Cada barra es un curso, dividida entre hombres y mujeres. El número al final es el total del curso.</p>
         <ul class="leyenda leyenda-genero" aria-label="Colores por género">
@@ -85,7 +133,7 @@
         <p class="apoyo nota" *ngIf="cursos.nota">{{ cursos.nota }}</p>
       </article>
 
-      <article class="tarjeta" aria-labelledby="g-frecuencia" *ngIf="cursoDelReporte">
+      <article class="tarjeta" aria-labelledby="g-frecuencia" *ngIf="hayDatos && cursoDelReporte">
         <h3 id="g-frecuencia" class="pregunta">¿Con qué frecuencia asisten?</h3>
         <p class="apoyo">Inscritos de «{{ cursoDelReporte.curso }}» según cuántas veces asistieron en el mes.</p>
         <output class="estado" *ngIf="frecuencia.estado === 'cargando'" aria-busy="true">Cargando la frecuencia de asistencia…</output>
@@ -102,8 +150,19 @@
     </div>
 
     <!-- Lo mismo, como tablas -->
-    <div class="rejilla-tablas" *ngIf="reporte && hayDatos && verTabla">
-      <div class="contenedor-tabla">
+    <div class="rejilla-tablas" *ngIf="reporte && (hayDatos || datosTend.hayDatos) && verTabla">
+      <div class="contenedor-tabla tabla-ancha" *ngIf="tendencia.estado === 'listo' && datosTend.hayDatos">
+        <table class="tabla-reporte">
+          <caption>{{ tituloTendencia }}</caption>
+          <thead><tr><th scope="col">Mes</th><th scope="col" class="num">Total</th><th scope="col" class="num">Hombres</th><th scope="col" class="num">Mujeres</th><th scope="col" class="num" *ngIf="datosTend.haySinDato">Sin dato de género</th></tr></thead>
+          <tbody>
+            <tr *ngFor="let b of datosTend.barras">
+              <th scope="row">{{ b.nombreLargo }}{{ b.actual ? ' (mes actual)' : '' }}</th><td class="num">{{ numero(b.total) }}</td><td class="num">{{ numero(b.hombres) }}</td><td class="num">{{ numero(b.mujeres) }}</td><td class="num" *ngIf="datosTend.haySinDato">{{ numero(b.sinDato) }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="contenedor-tabla" *ngIf="hayDatos">
         <table class="tabla-reporte">
           <caption>{{ medida === 'atenciones' ? 'Atenciones' : 'Inscritos' }} por género</caption>
           <thead><tr><th scope="col">Género</th><th scope="col" class="num">Cantidad</th><th scope="col" class="num">Porcentaje</th></tr></thead>
@@ -112,7 +171,7 @@
           </tbody>
         </table>
       </div>
-      <div class="contenedor-tabla">
+      <div class="contenedor-tabla" *ngIf="hayDatos">
         <table class="tabla-reporte">
           <caption>{{ medida === 'atenciones' ? 'Atenciones' : 'Inscritos' }} por vínculo</caption>
           <thead><tr><th scope="col">Vínculo</th><th scope="col" class="num">Cantidad</th><th scope="col" class="num">Porcentaje</th></tr></thead>
@@ -121,7 +180,7 @@
           </tbody>
         </table>
       </div>
-      <div class="contenedor-tabla tabla-ancha">
+      <div class="contenedor-tabla tabla-ancha" *ngIf="hayDatos">
         <table class="tabla-reporte">
           <caption>{{ tituloCursos }}</caption>
           <thead><tr><th scope="col">Curso</th><th scope="col" class="num">Hombres</th><th scope="col" class="num">Mujeres</th><th scope="col" class="num">Total</th></tr></thead>
@@ -131,7 +190,7 @@
         </table>
         <p class="apoyo nota" *ngIf="cursos.nota">{{ cursos.nota }}</p>
       </div>
-      <div class="contenedor-tabla" *ngIf="cursoDelReporte && frecuencia.estado === 'listo'">
+      <div class="contenedor-tabla" *ngIf="hayDatos && cursoDelReporte && frecuencia.estado === 'listo'">
         <table class="tabla-reporte">
           <caption>Inscritos por frecuencia de asistencia</caption>
           <thead><tr><th scope="col">Asistencias en el mes</th><th scope="col" class="num">Inscritos</th><th scope="col" class="num">Porcentaje</th></tr></thead>

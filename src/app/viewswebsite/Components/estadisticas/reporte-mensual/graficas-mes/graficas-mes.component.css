@@ -58,6 +58,27 @@ button:focus-visible { outline: 3px solid var(--color-terciario); outline-offset
 .total-barra { flex: 0 0 auto; width: 3rem; font-size: var(--texto-cuerpo-3); font-weight: 700; font-variant-numeric: tabular-nums; color: var(--color-primario); }
 .nota { margin: 0.75rem 0 0; }
 
+/* Tendencia: columnas por mes, una barra apilada por mes */
+.subtitulo-tendencia { margin: 0.25rem 0 0; font-size: var(--texto-cuerpo-2); font-weight: 600; color: var(--color-neutro-texto); }
+.selector-meses { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; margin-bottom: 0.5rem; }
+.comparacion { margin: 0 0 0.5rem; font-family: var(--fuente-titulos); font-size: var(--texto-subtitulo-3); font-weight: 700; color: var(--color-primario); }
+.region-tendencia { overflow-x: auto; padding-bottom: 0.25rem; }
+.region-tendencia:focus-visible { outline: 3px solid var(--color-terciario); outline-offset: 2px; }
+.columnas { --alto-barra: 180px; display: flex; align-items: stretch; gap: 0.5rem; min-width: min-content; }
+.columna { display: flex; flex: 1 1 0; flex-direction: column; align-items: center; min-width: 3rem; padding: 0.35rem 0.25rem; border-radius: var(--radio-pequeno); }
+.columna.actual { background: var(--color-tonal-95); outline: 2px solid var(--color-primario-light); }
+.total-columna { margin-bottom: 0.2rem; font-size: var(--texto-cuerpo-3); font-weight: 700; font-variant-numeric: tabular-nums; color: var(--color-primario); }
+.zona-barra { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; width: 100%; height: calc(var(--alto-barra) + 1.6rem); }
+.barra-vertical { display: flex; flex-direction: column; width: min(2.5rem, 70%); height: calc(var(--alto-barra) * var(--f, 0)); min-height: 2px; overflow: hidden; border-radius: 4px 4px 0 0; }
+.tramo { flex-basis: 0; min-height: 0; }
+.tramo + .tramo { border-top: 2px solid #fff; }
+.mes-columna { margin-top: 0.35rem; font-size: var(--texto-cuerpo-3); color: var(--color-neutro-texto); }
+.columna.actual .mes-columna { font-weight: 700; color: var(--color-primario); }
+.anio-columna, .marca-actual { min-height: 1.1rem; font-size: var(--texto-overline); line-height: 1.1rem; text-align: center; color: var(--color-neutro-texto); }
+.marca-actual { min-height: 2.2rem; }
+.pista-desplazar { display: none; }
+.marca-actual { font-weight: 700; color: var(--color-primario); }
+
 /* Tablas equivalentes */
 .contenedor-tabla { min-width: 0; overflow-x: auto; }
 .tabla-reporte { width: 100%; border-collapse: collapse; font-size: var(--texto-cuerpo-2); }
@@ -74,4 +95,9 @@ button:focus-visible { outline: 3px solid var(--color-terciario); outline-offset
   .dona-caja { flex-direction: column; align-items: center; }
   .leyenda { align-self: stretch; }
   .fila-barra { grid-template-columns: minmax(0, 1fr); gap: 0.15rem; }
+  .columnas { gap: 0.25rem; }
+  .columna { min-width: 2.75rem; padding: 0.35rem 0.1rem; }
+  .columnas { --alto-barra: 150px; }
+  .pista-desplazar { display: block; margin-bottom: 0.25rem; }
+  .selector-meses .segmentado button { padding: 0 0.75rem; }
 }
