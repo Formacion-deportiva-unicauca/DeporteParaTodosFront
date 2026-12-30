@@ -294,9 +294,25 @@ describe('ResumenInstructorComponent', () => {
       expect(q<HTMLButtonElement>('.cabecera .btn-secundario').disabled).toBeTrue();
     });
 
-    it('vacío: "No hay actividad de instructores para los filtros elegidos." y sin tabla', () => {
+    it('vacío con filtros activos: "No hay resultados con estos filtros", con un botón por filtro y "Limpiar filtros", que se emiten', () => {
       servicio.getResumenDeporteInstructor.and.returnValue(of(RESUMEN_VACIO));
       crear();
+      const quitados: string[] = [];
+      let limpiados = 0;
+      component.quitar.subscribe(c => quitados.push(c));
+      component.limpiar.subscribe(() => limpiados++);
+      expect(texto(q('app-sin-resultados .mensaje'))).toContain('No hay resultados con estos filtros');
+      expect(texto(q('app-sin-resultados .mensaje'))).toContain('Deporte: Baloncesto');
+      expect(qa('app-sin-resultados .botones button').map(texto)).toEqual(['Quitar deporte', 'Limpiar filtros']);
+      qa('app-sin-resultados .botones button')[0].click();
+      qa('app-sin-resultados .botones button')[1].click();
+      expect(quitados).toEqual(['disciplina']);
+      expect(limpiados).toBe(1);
+    });
+
+    it('vacío: "No hay actividad de instructores para los filtros elegidos." y sin tabla', () => {
+      servicio.getResumenDeporteInstructor.and.returnValue(of(RESUMEN_VACIO));
+      crear(filtrosVacios('2026-11'));
       expect(texto(q('.estado'))).toBe('No hay actividad de instructores para los filtros elegidos.');
       expect(q('.tabla')).toBeNull();
       expect(q<HTMLButtonElement>('.cabecera .btn-secundario').disabled).toBeTrue();

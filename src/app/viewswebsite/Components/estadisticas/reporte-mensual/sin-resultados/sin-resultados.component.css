@@ -1,0 +1,21 @@
+:host { display: block; }
+.vacio { display: flex; flex-direction: column; gap: 1rem; margin: 1rem 0; padding: 1.25rem; border: 1px solid var(--color-borde-suave); border-left: 4px solid var(--color-error); border-radius: var(--radio-tarjeta); background: #fff; }
+.mensaje { display: flex; align-items: flex-start; gap: 0.75rem; font-size: var(--texto-cuerpo-2); color: var(--color-neutro-texto); }
+.mensaje mat-icon { flex: 0 0 auto; color: var(--color-error); }
+.texto { display: flex; flex-direction: column; gap: 0.35rem; min-width: 0; overflow-wrap: anywhere; }
+.texto strong { font-family: var(--fuente-titulos); font-size: var(--texto-subtitulo-1); color: var(--color-primario); }
+.filtros-activos { font-size: var(--texto-cuerpo-3); }
+.aviso-combinacion { padding: 0.5rem 0.75rem; border-left: 4px solid var(--color-error); border-radius: var(--radio-pequeno); background: var(--color-error-contenedor); font-size: var(--texto-cuerpo-3); color: var(--color-sobre-error-contenedor); }
+.botones { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+button { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 1.25rem; border-radius: var(--radio-total); font-family: var(--fuente-cuerpo); font-size: var(--texto-boton-1); font-weight: 600; letter-spacing: 1.25px; text-transform: uppercase; cursor: pointer; }
+.btn-secundario { border: 2px solid var(--color-primario); background: #fff; color: var(--color-primario); }
+.btn-secundario:hover:not(:disabled) { background: var(--color-tonal-95); }
+.btn-principal { border: 2px solid var(--color-primario); background: var(--color-primario); color: var(--color-sobre-primario); }
+button:disabled { border-color: var(--color-deshabilitado-fondo); background: var(--color-deshabilitado-fondo); color: var(--color-deshabilitado-texto); cursor: not-allowed; }
+button:focus-visible { outline: 3px solid var(--color-terciario); outline-offset: 2px; }
+
+@media (max-width: 767.98px) {
+  .vacio { padding: 0.75rem; }
+  .botones { flex-direction: column; }
+  .botones button { width: 100%; }
+}

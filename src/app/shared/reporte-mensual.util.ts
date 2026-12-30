@@ -105,27 +105,77 @@ export function etiquetaDirigidoA(publico: string | null | undefined): string {
   }
 }
 
-/** Cuántos de los filtros de "Más filtros" (curso, facultad, programa, género) tienen un valor distinto del predeterminado. */
-export function filtrosAvanzadosActivos(f: FiltrosReporte): number {
-  return (f.curso ? 1 : 0) + (f.facultad ? 1 : 0) + (f.programa ? 1 : 0) + (f.genero ? 1 : 0);
-}
-
 export function nombreGenero(genero: string): string {
   return genero === 'M' ? 'Hombres' : genero === 'F' ? 'Mujeres' : genero;
 }
 
+/** Filtros que se pueden quitar desde una etiqueta (el mes no: siempre hay uno). "agrupar" es la casilla de la tabla, no un campo del formulario. */
+export type ClaveFiltro = 'disciplina' | 'modalidad' | 'publico' | 'curso' | 'genero' | 'facultad' | 'programa' | 'agrupar';
+
+export interface FiltroEnTexto {
+  nombre: string;
+  valor: string;
+  /** Sin clave = no se puede quitar (el mes). */
+  clave?: ClaveFiltro;
+}
+
 /** Los filtros activos como texto legible, para las etiquetas de la pantalla y el encabezado del archivo exportado. */
-export function filtrosEnTexto(f: FiltrosReporte): { nombre: string; valor: string }[] {
-  const lista: { nombre: string; valor: string }[] = [{ nombre: 'Mes', valor: etiquetaMes(f.mes) }];
-  if (f.disciplina) lista.push({ nombre: 'Deporte', valor: f.disciplina });
-  if (f.modalidad) lista.push({ nombre: 'Categoría', valor: f.modalidad });
-  if (f.publico) lista.push({ nombre: 'Dirigido a', valor: etiquetaDirigidoA(f.publico) });
-  if (f.curso) lista.push({ nombre: 'Curso', valor: `${f.curso.curso} (${f.curso.categoria})` });
-  if (f.agruparFuncionarios) lista.push({ nombre: 'Agrupado', valor: 'Funcionarios (docentes, administrativos y contratistas)' });
-  if (f.genero) lista.push({ nombre: 'Género', valor: nombreGenero(f.genero) });
-  if (f.facultad) lista.push({ nombre: 'Facultad', valor: f.facultad });
-  if (f.programa) lista.push({ nombre: 'Programa', valor: f.programa });
+export function filtrosEnTexto(f: FiltrosReporte): FiltroEnTexto[] {
+  const lista: FiltroEnTexto[] = [{ nombre: 'Mes', valor: etiquetaMes(f.mes) }];
+  if (f.disciplina) lista.push({ nombre: 'Deporte', valor: f.disciplina, clave: 'disciplina' });
+  if (f.modalidad) lista.push({ nombre: 'Categoría', valor: f.modalidad, clave: 'modalidad' });
+  if (f.publico) lista.push({ nombre: 'Dirigido a', valor: etiquetaDirigidoA(f.publico), clave: 'publico' });
+  if (f.curso) lista.push({ nombre: 'Curso', valor: `${f.curso.curso} (${f.curso.categoria})`, clave: 'curso' });
+  if (f.agruparFuncionarios) lista.push({ nombre: 'Agrupado', valor: 'Funcionarios (docentes, administrativos y contratistas)', clave: 'agrupar' });
+  if (f.genero) lista.push({ nombre: 'Género', valor: nombreGenero(f.genero), clave: 'genero' });
+  if (f.facultad) lista.push({ nombre: 'Facultad', valor: f.facultad, clave: 'facultad' });
+  if (f.programa) lista.push({ nombre: 'Programa', valor: f.programa, clave: 'programa' });
   return lista;
+}
+
+/** Los filtros sin el que se quita. Quitar la facultad quita también el programa, que depende de ella. */
+export function sinFiltro(f: FiltrosReporte, clave: ClaveFiltro): FiltrosReporte {
+  switch (clave) {
+    case 'curso': return { ...f, curso: null };
+    case 'facultad': return { ...f, facultad: '', programa: '' };
+    case 'agrupar': return { ...f, agruparFuncionarios: false };
+    default: return { ...f, [clave]: '' };
+  }
+}
+
+/** Filtros que pueden dejar un resultado vacío, en el orden de los botones "Quitar …" (el mes y el agrupar no). */
+export const FILTROS_QUE_VACIAN: ClaveFiltro[] = ['curso', 'facultad', 'programa', 'genero', 'publico', 'disciplina', 'modalidad'];
+
+export function filtrosQuitablesQueVacian(f: FiltrosReporte): FiltroEnTexto[] {
+  const activos = filtrosEnTexto(f);
+  return FILTROS_QUE_VACIAN.map(c => activos.find(a => a.clave === c)).filter((a): a is FiltroEnTexto => !!a);
+}
+
+/** Los filtros activos (sin el mes) en una línea: "Deporte: Voleibol · Género: Mujeres". */
+export function lineaDeFiltros(f: FiltrosReporte): string {
+  return filtrosEnTexto(f).filter(x => x.clave).map(x => `${x.nombre}: ${x.valor}`).join(' · ');
+}
+
+/** Facultad o programa con un "Dirigido a" que solo incluye funcionarios: administrativos y contratistas no tienen facultad registrada. */
+export const AVISO_COMBINACION = 'Los cursos dirigidos a funcionarios incluyen administrativos y contratistas, que no tienen facultad registrada y no se incluyen; con Facultad o Programa el resultado puede quedar incompleto o vacío.';
+
+export function combinacionImposible(f: { publico: string; facultad: string; programa: string }): boolean {
+  return f.publico === 'FUNCIONARIO' && (!!f.facultad || !!f.programa);
+}
+
+const MESES_LARGOS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+
+/** "2026-10" → "octubre de 2026". */
+export function mesDeAnio(mes: string): string {
+  const [anio, m] = mes.split('-').map(Number);
+  return `${MESES_LARGOS[m - 1] ?? m} de ${anio}`;
+}
+
+/** "Mostrando N inscritos y M atenciones de octubre de 2026": con los totales del reporte, sin recalcular nada. */
+export function fraseDeResumen(totales: { inscritosTotal: number; atencionesTotal: number } | null | undefined, mes: string): string {
+  const n = totales?.inscritosTotal ?? 0;
+  const m = totales?.atencionesTotal ?? 0;
+  return `Mostrando ${formatoNumero(n)} ${n === 1 ? 'inscrito' : 'inscritos'} y ${formatoNumero(m)} ${m === 1 ? 'atención' : 'atenciones'} de ${mesDeAnio(mes)}`;
 }
 
 /** Estado de la pantalla a partir de lo que llegó (sin datos del mes ≠ filtros que no dejan nada). */

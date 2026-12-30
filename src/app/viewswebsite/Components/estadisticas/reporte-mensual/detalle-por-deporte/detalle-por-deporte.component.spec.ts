@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { filtrosVacios } from 'src/app/shared/reporte-mensual.util';
 import { DetallePorDeporteComponent } from './detalle-por-deporte.component';
 import { ConteoGeneroDTO, DetalleDeporteDTO, InscritosVinculoDTO, TotalGeneralDTO } from 'src/app/Models/DTOs/reporte-mensual-dto';
 
@@ -263,6 +264,28 @@ describe('DetallePorDeporteComponent', () => {
       expect(q('.vacio').textContent!.trim()).toBe('No hay cursos con actividad para los filtros elegidos.');
       expect(q('table')).toBeNull();
       expect(q('.enlace')).toBeNull();
+    });
+
+    it('con filtros activos dice «No hay resultados con estos filtros» y ofrece quitarlos o limpiarlos', () => {
+      fixture = TestBed.createComponent(DetallePorDeporteComponent);
+      const c = fixture.componentInstance;
+      c.detalle = [];
+      c.total = null;
+      c.filtros = { ...filtrosVacios('2026-10'), facultad: 'Salud', genero: 'F' };
+      const quitados: string[] = [];
+      let limpiados = 0;
+      c.quitar.subscribe(x => quitados.push(x));
+      c.limpiar.subscribe(() => limpiados++);
+      c.ngOnChanges();
+      el = fixture.nativeElement;
+      detectar();
+      expect(q('app-sin-resultados .mensaje').textContent).toContain('No hay resultados con estos filtros');
+      const botones = qa('app-sin-resultados .botones button');
+      expect(botones.map(b => b.textContent!.trim())).toEqual(['Quitar facultad', 'Quitar género', 'Limpiar filtros']);
+      botones[1].click();
+      botones[2].click();
+      expect(quitados).toEqual(['genero']);
+      expect(limpiados).toBe(1);
     });
   });
 

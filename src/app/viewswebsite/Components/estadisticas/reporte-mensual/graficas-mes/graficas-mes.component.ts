@@ -5,7 +5,7 @@ import { Subscription, map } from 'rxjs';
 import { FiltrosReporte, ReporteMensualDTO } from 'src/app/Models/DTOs/reporte-mensual-dto';
 import { ReporteMensualService } from 'src/app/services/reporte-mensual.service';
 import {
-  COLOR_GENERO_PANTALLA, DatosCursos, DatosDona, cursoUnico, donaGenero, donaVinculo, frecuenciaAsistencia, fraseDeMedida, tituloDeCursos, topCursos,
+  COLOR_GENERO_PANTALLA, DatosCursos, DatosDona, EstadoFrecuencia, SeparadorDona, cursoUnico, estadoFrecuenciaInicial, donaGenero, donaVinculo, frecuenciaAsistencia, fraseDeMedida, tituloDeCursos, topCursos,
 } from 'src/app/shared/graficas-mes.util';
 import {
   COLORES_TENDENCIA, DatosTendencia, EstadoTendencia, MesesTendencia, OPCIONES_MESES, claveTendencia, datosTendencia, estadoTendenciaInicial, fraseDeTendencia, tituloDeTendencia,
@@ -20,13 +20,7 @@ const RADIO = 44;
 const GROSOR = 22;
 const CIRCUNFERENCIA = 2 * Math.PI * RADIO;
 
-interface Separador { x1: number; y1: number; x2: number; y2: number }
-
-interface EstadoFrecuencia {
-  estado: 'inactivo' | 'cargando' | 'listo' | 'error' | 'vacio';
-  dona: DatosDona | null;
-  separadores: Separador[];
-}
+type Separador = SeparadorDona;
 
 /**
  * "Gráficas": sección cerrada al entrar. Tarjetas de tendencia por mes, género, vínculo y cursos con más atenciones o inscritos, que cambian
@@ -72,10 +66,9 @@ export class GraficasMesComponent implements OnChanges, OnDestroy {
   private peticionTendencia?: Subscription;
 
   /** Solo con un curso en el reporte: cuántas veces asistió cada inscrito. Se guardan cifras, nunca nombres. */
-  frecuencia: EstadoFrecuencia = { estado: 'inactivo', dona: null, separadores: [] };
+  @Input() frecuencia: EstadoFrecuencia = estadoFrecuenciaInicial();
   cursoDelReporte: { categoria: string; curso: string } | null = null;
   private peticionFrecuencia?: Subscription;
-  private claveFrecuencia = '';
 
   constructor(private servicio: ReporteMensualService) {}
 
@@ -96,6 +89,7 @@ export class GraficasMesComponent implements OnChanges, OnDestroy {
   ngOnDestroy(): void {
     this.peticionFrecuencia?.unsubscribe();
     this.peticionTendencia?.unsubscribe();
+    if (this.frecuencia.estado === 'cargando') this.frecuencia.estado = 'inactivo', this.frecuencia.clave = '';
     // Un pedido a medias se pierde con el componente: se deja listo para que el siguiente lo repita.
     if (this.tendencia.estado === 'cargando') {
       this.tendencia.estado = 'inactivo';
@@ -220,21 +214,19 @@ export class GraficasMesComponent implements OnChanges, OnDestroy {
     this.cursoDelReporte = cursoUnico(this.reporte);
     if (!this.cursoDelReporte || !this.reporte) {
       this.peticionFrecuencia?.unsubscribe();
-      this.claveFrecuencia = '';
-      this.frecuencia = { estado: 'inactivo', dona: null, separadores: [] };
+      this.cambiarFrecuencia(estadoFrecuenciaInicial());
       return;
     }
     if (!this.abierta) return;
     const clave = `${this.cursoDelReporte.categoria}|${this.cursoDelReporte.curso}|${this.reporte.anio}|${this.reporte.mes}`;
-    if (clave !== this.claveFrecuencia) this.cargarFrecuencia();
+    if (clave !== this.frecuencia.clave) this.cargarFrecuencia();
   }
 
   cargarFrecuencia(): void {
     const curso = this.cursoDelReporte;
     if (!curso || !this.reporte) return;
     this.peticionFrecuencia?.unsubscribe();
-    this.claveFrecuencia = `${curso.categoria}|${curso.curso}|${this.reporte.anio}|${this.reporte.mes}`;
-    this.frecuencia = { estado: 'cargando', dona: null, separadores: [] };
+    this.cambiarFrecuencia({ clave: `${curso.categoria}|${curso.curso}|${this.reporte.anio}|${this.reporte.mes}`, estado: 'cargando', dona: null, separadores: [] });
     // Sin grupo: el endpoint devuelve todos los grupos. Del listado solo se conserva el número de atenciones de cada persona.
     this.peticionFrecuencia = this.servicio
       .getInscritosCurso({ categoria: curso.categoria, curso: curso.curso, anio: this.reporte.anio, mes: this.reporte.mes })
@@ -243,14 +235,19 @@ export class GraficasMesComponent implements OnChanges, OnDestroy {
         next: atenciones => {
           if (!atenciones) { this.fallarFrecuencia(); return; }
           const dona = frecuenciaAsistencia(atenciones);
-          this.frecuencia = { estado: dona.total > 0 ? 'listo' : 'vacio', dona, separadores: this.separadores(dona) };
+          this.cambiarFrecuencia({ clave: this.frecuencia.clave, estado: dona.total > 0 ? 'listo' : 'vacio', dona, separadores: this.separadores(dona) });
         },
         error: () => this.fallarFrecuencia(),
       });
   }
 
   private fallarFrecuencia(): void {
-    this.frecuencia = { estado: 'error', dona: null, separadores: [] };
+    this.cambiarFrecuencia({ clave: this.frecuencia.clave, estado: 'error', dona: null, separadores: [] });
+  }
+
+  /** Se cambia el mismo objeto (lo guarda quien usa el componente), no se reemplaza. */
+  private cambiarFrecuencia(nuevo: EstadoFrecuencia): void {
+    Object.assign(this.frecuencia, nuevo);
   }
 
   private recalcular(): void {

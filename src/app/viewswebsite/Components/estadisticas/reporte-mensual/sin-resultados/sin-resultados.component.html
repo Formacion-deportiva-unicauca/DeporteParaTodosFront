@@ -1,0 +1,14 @@
+<div class="vacio">
+  <output class="mensaje">
+    <mat-icon aria-hidden="true" fontSet="material-icons-outlined">filter_alt_off</mat-icon>
+    <span class="texto">
+      <strong>No hay resultados con estos filtros</strong>
+      <span class="filtros-activos" *ngIf="linea">Filtros activos: {{ linea }}</span>
+      <span class="aviso-combinacion" *ngIf="hayCombinacionImposible">{{ aviso }}</span>
+    </span>
+  </output>
+  <div class="botones">
+    <button type="button" class="btn-secundario" *ngFor="let q of quitables" [disabled]="ocupado" (click)="quitar.emit(q.clave!)">Quitar {{ q.nombre.toLowerCase() }}</button>
+    <button type="button" class="btn-principal" [disabled]="ocupado" (click)="limpiar.emit()">Limpiar filtros</button>
+  </div>
+</div>

@@ -20,7 +20,10 @@
     <button type="button" class="btn-secundario" (click)="cargar()">Reintentar</button>
   </div>
 
-  <p class="estado" *ngIf="estado === 'vacio'">{{ textoVacio }}</p>
+  <ng-container *ngIf="estado === 'vacio'">
+    <app-sin-resultados *ngIf="hayFiltrosQueQuitar && filtros; else vacioSimple" [filtros]="filtros" (quitar)="quitar.emit($event)" (limpiar)="limpiar.emit()"></app-sin-resultados>
+    <ng-template #vacioSimple><p class="estado">{{ textoVacio }}</p></ng-template>
+  </ng-container>
 
   <ng-container *ngIf="estado === 'listo' && datos as d">
     <div class="selector-vista">

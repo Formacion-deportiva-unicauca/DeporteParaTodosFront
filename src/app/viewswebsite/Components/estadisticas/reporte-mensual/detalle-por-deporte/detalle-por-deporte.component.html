@@ -7,7 +7,10 @@
     <button type="button" class="enlace" *ngIf="hayVarios" (click)="alternarTodo()">{{ todoExpandido ? 'Contraer todo' : 'Expandir todo' }}</button>
   </div>
 
-  <p class="vacio" *ngIf="!detalle.length">{{ textoVacio }}</p>
+  <ng-container *ngIf="!detalle.length">
+    <app-sin-resultados *ngIf="hayFiltrosQueQuitar && filtros; else vacioSimple" [filtros]="filtros" (quitar)="quitar.emit($event)" (limpiar)="limpiar.emit()"></app-sin-resultados>
+    <ng-template #vacioSimple><p class="vacio">{{ textoVacio }}</p></ng-template>
+  </ng-container>
 
   <ng-container *ngIf="detalle.length">
     <!-- Inscritos por: Género o Vínculo (la casilla solo aplica a Vínculo) -->

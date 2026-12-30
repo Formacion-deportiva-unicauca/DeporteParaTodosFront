@@ -17,7 +17,7 @@ import { RESUMEN_FICTICIO } from 'src/app/testing/resumen-instructor.fixture';
 import { AuthService } from 'src/app/services/auth.service';
 import { NotificacionService } from 'src/app/shared/notificacion/notificacion.service';
 import { ConteoGeneroDTO, DetalleDeporteDTO, InscritosVinculoDTO, OpcionesReporteDTO, ReporteMensualDTO, TotalGeneralDTO } from 'src/app/Models/DTOs/reporte-mensual-dto';
-import { AVISO_FACULTAD, mesActual, mesInicial } from 'src/app/shared/reporte-mensual.util';
+import { AVISO_FACULTAD, formatoNumero, mesActual, mesInicial } from 'src/app/shared/reporte-mensual.util';
 
 const OPCIONES: OpcionesReporteDTO = {
   primerMes: '2020-01', ultimoMes: '2020-03', disciplinas: ['Futbol', 'Voleibol'], modalidades: ['Recreativo', 'Seleccionado', 'Semillero'],
@@ -86,6 +86,12 @@ describe('ReporteMensualComponent', () => {
     campo.value = valor;
     campo.dispatchEvent(new Event('change'));
     detectar();
+  };
+  /** Texto de una etiqueta de filtro sin el ícono del botón de quitar. */
+  const textoEtiqueta = (e: HTMLElement): string => {
+    const copia = e.cloneNode(true) as HTMLElement;
+    copia.querySelectorAll('button').forEach(b => b.remove());
+    return (copia.textContent ?? '').replace(/\s+/g, ' ').trim();
   };
   const aplicar = (): void => { q<HTMLButtonElement>('form.filtros button[type=submit]').click(); detectar(); };
 
@@ -213,7 +219,7 @@ describe('ReporteMensualComponent', () => {
     expect(f.publico).toBe('MIXTO');
     expect(f.genero).toBe('F');
     expect(f.facultad).toBe('Ingeniería');
-    const etiquetas = qa('.etiqueta-filtro').map(e => e.textContent ?? '');
+    const etiquetas = qa('.etiqueta-filtro').map(textoEtiqueta);
     expect(etiquetas.some(e => e.includes('Deporte: Voleibol'))).toBeTrue();
     expect(etiquetas.some(e => e.includes('Género: Mujeres'))).toBeTrue();
     expect(etiquetas.some(e => e.includes('Dirigido a: Abierto a toda la comunidad'))).toBeTrue();
@@ -222,11 +228,12 @@ describe('ReporteMensualComponent', () => {
   // ── Filtros más claros ────────────────────────────────────────────────────
 
   describe('filtros más claros', () => {
-    const principales = (): string[] => qa('form.filtros > .filtros-campos:not(.mas-filtros) .campo > label').map(l => (l.textContent ?? '').trim());
+    const rotulos = (bloque: string): string[] => qa(`fieldset[aria-labelledby=${bloque}] label`).map(l => (l.textContent ?? '').trim());
+    const principales = (): string[] => rotulos('rotulo-actividad');
 
-    it('la fila principal tiene Mes, Categoría, Deporte y Dirigido a (en ese orden), cada campo con su etiqueta asociada', () => {
+    it('el bloque Actividad tiene Mes, Categoría, Deporte, Curso (opcional) y Dirigido a (en ese orden), cada campo con su etiqueta asociada', () => {
       crear();
-      expect(principales()).toEqual(['Mes', 'Categoría', 'Deporte', 'Dirigido a']);
+      expect(principales()).toEqual(['Mes', 'Categoría', 'Deporte', 'Curso (opcional)', 'Dirigido a']);
       for (const id of ['f-mes', 'f-categoria', 'f-deporte', 'f-dirigido']) {
         expect(q('label[for="' + id + '"]')).withContext(id).not.toBeNull();
         expect(q('#' + id)).withContext(id).not.toBeNull();
@@ -267,7 +274,7 @@ describe('ReporteMensualComponent', () => {
       poner('f-deporte', 'Voleibol');
       poner('f-categoria', 'Recreativo');
       aplicar();
-      const etiquetas = qa('.etiqueta-filtro').map(e => (e.textContent ?? '').trim());
+      const etiquetas = qa('.etiqueta-filtro').map(textoEtiqueta);
       expect(etiquetas).toContain('Deporte: Voleibol');
       expect(etiquetas).toContain('Categoría: Recreativo');
       expect(etiquetas.some(e => e.includes('Todas') || e.includes('Cualquier público'))).toBeFalse();
@@ -285,59 +292,52 @@ describe('ReporteMensualComponent', () => {
       expect(q('.aplicados')).toBeNull();
     });
 
-    describe('"Más filtros"', () => {
-      const boton = (): HTMLButtonElement => q<HTMLButtonElement>('#boton-mas-filtros');
-      const panel = (): HTMLElement => q('#mas-filtros');
-
-      it('empieza cerrado: botón con aria-expanded="false" y el panel oculto', () => {
+    describe('dos bloques con rótulo: Actividad y Personas', () => {
+      it('hay dos bloques rotulados y ya no existe "Más filtros"', () => {
         crear();
-        expect(boton().getAttribute('aria-expanded')).toBe('false');
-        expect(boton().getAttribute('aria-controls')).toBe('mas-filtros');
-        expect(panel().hidden).toBeTrue();
-        expect(qa('.contador-filtros').length).toBe(0);
+        expect(qa('fieldset.bloque legend').map(l => (l.textContent ?? '').trim())).toEqual(['Actividad', 'Personas']);
+        expect(q('#boton-mas-filtros')).toBeNull();
+        expect(q('#mas-filtros')).toBeNull();
+        expect(texto()).not.toContain('Más filtros');
       });
 
-      it('al pulsarlo se abre y se cierra, con aria-expanded al día; adentro están Curso, Facultad, Programa y Género, en ese orden, y ya no hay filtro Vínculo', () => {
+      it('Personas muestra a la vista Facultad, Programa (opcional) y Género, en ese orden, y no hay filtro Vínculo', () => {
         crear();
-        boton().click();
-        detectar();
-        expect(boton().getAttribute('aria-expanded')).toBe('true');
-        expect(panel().hidden).toBeFalse();
-        const etiquetas = qa('#mas-filtros .campo > label, #mas-filtros .etiqueta-campo, #mas-filtros legend').map(l => (l.textContent ?? '').trim());
-        expect(etiquetas).toEqual(['Curso (opcional)', 'Facultad', 'Programa (opcional)', 'Género']);
-        expect(qa('#mas-filtros input[type=checkbox]')).toHaveSize(0);
-        boton().click();
-        detectar();
-        expect(boton().getAttribute('aria-expanded')).toBe('false');
-        expect(panel().hidden).toBeTrue();
+        expect(rotulos('rotulo-personas')).toEqual(['Facultad', 'Programa (opcional)', 'Género']);
+        expect(qa('fieldset.bloque input[type=checkbox]')).toHaveSize(0);
+        expect(q('fieldset[aria-labelledby=rotulo-personas]').closest('[hidden]')).toBeNull();
       });
 
-      it('cerrado, el botón muestra cuántos filtros de la sección tienen valor', () => {
+      it('Programa está deshabilitado sin facultad, con "Elija primero una facultad", y se habilita al elegirla', () => {
         crear();
-        poner('f-genero', 'F');
+        expect(q<HTMLSelectElement>('#f-programa').disabled).toBeTrue();
+        expect(q('#ayuda-programa').textContent).toContain('Elija primero una facultad');
         poner('f-facultad', 'Salud');
-        expect(boton().getAttribute('aria-expanded')).toBe('false');
-        expect(q('.contador-filtros').textContent).toContain('2');
+        expect(q<HTMLSelectElement>('#f-programa').disabled).toBeFalse();
+        expect(q('#ayuda-programa').textContent).not.toContain('Elija primero');
+      });
+
+      it('la nota bajo Facultad se ve siempre, con letra de 14 px o más', () => {
+        crear();
+        const nota = q('#ayuda-facultad');
+        expect(nota.textContent).toContain(AVISO_FACULTAD);
+        expect(q<HTMLSelectElement>('#f-facultad').getAttribute('aria-describedby')).toBe('ayuda-facultad');
+        expect(parseFloat(getComputedStyle(nota).fontSize)).toBeGreaterThanOrEqual(14);
+      });
+
+      it('aviso de combinación imposible junto a Dirigido a: Facultad o Programa con "Solo para funcionarios"', () => {
+        crear();
+        expect(q('#aviso-combinacion')).toBeNull();
+        poner('f-dirigido', 'FUNCIONARIO');
+        expect(q('#aviso-combinacion')).toBeNull();
+        poner('f-facultad', 'Salud');
+        expect(q('#aviso-combinacion').tagName).toBe('OUTPUT');
+        expect(q('#aviso-combinacion').textContent).toContain('administrativos y contratistas');
+        poner('f-dirigido', 'ESTUDIANTE');
+        expect(q('#aviso-combinacion')).toBeNull();
+        poner('f-dirigido', 'FUNCIONARIO');
         poner('f-facultad', '');
-        expect(q('.contador-filtros').textContent).toContain('1');
-        poner('f-genero', '');
-        expect(qa('.contador-filtros').length).toBe(0);
-      });
-
-      it('"Limpiar filtros" deja el contador en cero', () => {
-        crear();
-        poner('f-genero', 'M');
-        aplicar();
-        q<HTMLButtonElement>('.aplicados .btn-limpiar').click();
-        detectar();
-        expect(qa('.contador-filtros').length).toBe(0);
-      });
-
-      it('el aviso de la facultad usa un elemento semántico (<output>), no un role="status" suelto', () => {
-        crear();
-        poner('f-facultad', 'Salud');
-        expect(q('#ayuda-facultad').tagName).toBe('OUTPUT');
-        expect(q('#ayuda-facultad').hasAttribute('role')).toBeFalse();
+        expect(q('#aviso-combinacion')).toBeNull();
       });
     });
 
@@ -359,7 +359,6 @@ describe('ReporteMensualComponent', () => {
     });
 
     describe('curso y programa', () => {
-      const abrirMasFiltros = (): void => { q<HTMLButtonElement>('#boton-mas-filtros').click(); detectar(); };
       const abrirSelector = (): void => { q<HTMLButtonElement>('app-selector-curso .disparador').click(); detectar(); };
       const elegirCurso = (indice: number): void => { abrirSelector(); qa('app-selector-curso [role="option"]')[indice].click(); detectar(); };
 
@@ -380,7 +379,6 @@ describe('ReporteMensualComponent', () => {
 
       it('el curso se envía como el par categoria + curso, nunca solo el nombre', () => {
         crear();
-        abrirMasFiltros();
         elegirCurso(3);                                                   // 0 = "Todos"; 3 = el de categoría Recreativo con el nombre repetido
         aplicar();
         const f = servicio.getMensual.calls.mostRecent().args[0];
@@ -390,7 +388,6 @@ describe('ReporteMensualComponent', () => {
 
       it('si el curso elegido ya no está en la lista nueva, vuelve a "Todos los cursos"', () => {
         crear();
-        abrirMasFiltros();
         elegirCurso(1);
         expect(component.formulario.value.curso).toEqual({ categoria: 'Recreativo', curso: 'Ajedrez funcionarios' });
         servicio.getOpciones.and.returnValue(of({ ...OPCIONES, cursos: [OPCIONES.cursos[1]] }));
@@ -401,7 +398,6 @@ describe('ReporteMensualComponent', () => {
 
       it('si el curso elegido sigue en la lista nueva, se conserva', () => {
         crear();
-        abrirMasFiltros();
         elegirCurso(2);
         poner('f-categoria', 'Semillero');
         expect(component.formulario.value.curso).toEqual({ categoria: 'Semillero', curso: 'Atletismo semillero' });
@@ -456,7 +452,6 @@ describe('ReporteMensualComponent', () => {
 
       it('"Limpiar filtros" también quita curso y programa', () => {
         crear();
-        abrirMasFiltros();
         elegirCurso(1);
         poner('f-facultad', 'Salud');
         poner('f-programa', 'Programa ficticio A');
@@ -467,15 +462,6 @@ describe('ReporteMensualComponent', () => {
         expect(f.curso).toBeNull();
         expect(f.programa).toBe('');
         expect(qa('.etiqueta-filtro').length).toBe(0);
-      });
-
-      it('el contador de "Más filtros" cuenta curso, facultad y programa', () => {
-        crear();
-        abrirMasFiltros();
-        elegirCurso(1);
-        poner('f-facultad', 'Salud');
-        poner('f-programa', 'Programa ficticio A');
-        expect(q('.contador-filtros').textContent).toContain('3');
       });
     });
 
@@ -588,7 +574,7 @@ describe('ReporteMensualComponent', () => {
       crear();
       botonVista(1).click(); detectar();
       q<HTMLInputElement>('app-detalle-por-deporte .agrupar input').click(); detectar();
-      expect(qa('.etiqueta-filtro').map(e => e.textContent)).toContain('Agrupado: Funcionarios (docentes, administrativos y contratistas)');
+      expect(qa('.etiqueta-filtro').map(textoEtiqueta)).toContain('Agrupado: Funcionarios (docentes, administrativos y contratistas)');
       aplicar();
       expect(servicio.getMensual.calls.mostRecent().args[0].agruparFuncionarios).toBeTrue();
       q<HTMLButtonElement>('.btn-limpiar').click(); detectar();
@@ -636,9 +622,9 @@ describe('ReporteMensualComponent', () => {
     });
   });
 
-  it('facultad: avisa que administrativos y contratistas no se incluyen, al elegirla y al aplicarla; sin facultad no hay aviso', () => {
+  it('facultad: la nota está siempre bajo el campo y, al aplicarla, aparece también el aviso sobre los resultados', () => {
     crear();
-    expect(texto()).not.toContain(AVISO_FACULTAD);
+    expect(qa('.banner-info')).toHaveSize(0);
 
     poner('f-facultad', 'Salud');
     expect(q('#ayuda-facultad').textContent).toContain(AVISO_FACULTAD);
@@ -689,20 +675,23 @@ describe('ReporteMensualComponent', () => {
     expect(q('.tabla-detalle')).toBeNull();
   });
 
-  it('vacío por filtros: lo dice y ofrece limpiarlos', () => {
+  it('vacío por filtros: dice "No hay resultados con estos filtros", nombra los filtros y ofrece quitarlos o limpiarlos', () => {
     crear();
     servicio.getMensual.and.returnValue(of(reporte(VACIO)));
     poner('f-genero', 'M');
     aplicar();
 
     expect(component.estado).toBe('vacioPorFiltros');
-    expect(q('.vacio').textContent).toContain('Ningún resultado con estos filtros');
+    expect(q('app-sin-resultados .mensaje').tagName).toBe('OUTPUT');
+    expect(q('app-sin-resultados').querySelector('[role=status]')).toBeNull();
+    expect(q('app-sin-resultados .mensaje').textContent).toContain('No hay resultados con estos filtros');
+    expect(q('app-sin-resultados .filtros-activos').textContent).toContain('Género: Hombres');
+    expect(qa('app-sin-resultados .botones button').map(b => (b.textContent ?? '').trim())).toEqual(['Quitar género', 'Limpiar filtros']);
     servicio.getMensual.calls.reset();
     servicio.getMensual.and.returnValue(of(reporte()));
-    q<HTMLButtonElement>('.vacio .btn-secundario').click();
+    qa('app-sin-resultados .botones button')[1].click();
     detectar();
     expect(servicio.getMensual).toHaveBeenCalledTimes(1);
-    expect(component.estado).toBe('listo');
   });
 
   it('error: aviso con role=alert y "Reintentar" que vuelve a pedir el reporte', () => {
@@ -929,5 +918,192 @@ describe('ReporteMensualComponent', () => {
     servicio.getMensual.and.returnValue(of(reporte(VACIO)));
     aplicar();
     expect((qa('.filtros-acciones .btn-secundario')[0] as HTMLButtonElement).disabled).toBeTrue();
+  });
+
+  // ── Quitar filtros desde las etiquetas y frase de resumen ────────────────
+
+  describe('filtros aplicados que se pueden quitar', () => {
+    const chip = (nombre: string): HTMLButtonElement | null =>
+      qa('.etiqueta-filtro button.quitar').find(b => (b.getAttribute('aria-label') ?? '').startsWith('Quitar filtro ' + nombre)) as HTMLButtonElement ?? null;
+    const abrirGraficas = (): void => { (q('app-graficas-mes .cabecera .btn-secundario') as HTMLButtonElement).click(); detectar(); };
+
+    it('el rótulo "Filtros aplicados:" y una etiqueta por filtro, cada una con su botón × y nombre accesible; el mes no se puede quitar', () => {
+      crear();
+      poner('f-genero', 'M');
+      poner('f-facultad', 'Salud');
+      aplicar();
+      expect(q('#rotulo-aplicados').textContent).toContain('Filtros aplicados:');
+      expect(q('.etiquetas').getAttribute('aria-labelledby')).toBe('rotulo-aplicados');
+      expect(chip('Género')!.getAttribute('aria-label')).toBe('Quitar filtro Género: Hombres');
+      expect(chip('Facultad')!.getAttribute('aria-label')).toBe('Quitar filtro Facultad: Salud');
+      expect(qa('.etiqueta-filtro').find(e => textoEtiqueta(e).startsWith('Mes:'))!.querySelector('button')).toBeNull();
+      expect(qa('.etiqueta-filtro')).toHaveSize(3);        // Mes, Género y Facultad: sin etiquetas duplicadas
+    });
+
+    it('quitar una etiqueta aplica al instante los filtros que ya estaban aplicados menos ese, con un solo pedido del reporte', () => {
+      crear();
+      poner('f-genero', 'M');
+      poner('f-categoria', 'Recreativo');
+      aplicar();
+      servicio.getMensual.calls.reset();
+      chip('Género')!.click();
+      detectar();
+      expect(servicio.getMensual).toHaveBeenCalledTimes(1);
+      const f = servicio.getMensual.calls.mostRecent().args[0];
+      expect(f.genero).toBe('');
+      expect(f.modalidad).toBe('Recreativo');
+      expect(q<HTMLSelectElement>('#f-genero').value).toBe('');
+      expect(chip('Género')).toBeNull();
+      expect(chip('Categoría')).not.toBeNull();
+    });
+
+    it('un cambio sin aplicar en el formulario no se cuela al quitar una etiqueta', () => {
+      crear();
+      poner('f-genero', 'M');
+      aplicar();
+      poner('f-deporte', 'Voleibol');                      // escrito pero sin aplicar
+      chip('Género')!.click();
+      detectar();
+      expect(servicio.getMensual.calls.mostRecent().args[0].disciplina).toBe('');
+    });
+
+    it('quitar la facultad limpia también el programa (y quitar solo el programa conserva la facultad)', () => {
+      crear();
+      poner('f-facultad', 'Salud');
+      poner('f-programa', 'Programa ficticio A');
+      aplicar();
+      expect(servicio.getMensual.calls.mostRecent().args[0].programa).toBe('Programa ficticio A');
+      chip('Programa')!.click();
+      detectar();
+      expect(servicio.getMensual.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({ facultad: 'Salud', programa: '' }));
+      poner('f-programa', 'Programa ficticio A');
+      aplicar();
+      servicio.getMensual.calls.reset();
+      chip('Facultad')!.click();
+      detectar();
+      expect(servicio.getMensual).toHaveBeenCalledTimes(1);
+      expect(servicio.getMensual.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({ facultad: '', programa: '' }));
+      expect(q<HTMLSelectElement>('#f-facultad').value).toBe('');
+      expect(q<HTMLSelectElement>('#f-programa').value).toBe('');
+      expect(q<HTMLSelectElement>('#f-programa').disabled).toBeTrue();
+    });
+
+    it('quitar el filtro de curso lo vuelve a "Todos" en el formulario y en lo pedido', () => {
+      crear();
+      component.formulario.patchValue({ curso: { categoria: 'Recreativo', curso: 'Curso ficticio' } });
+      aplicar();
+      expect(servicio.getMensual.calls.mostRecent().args[0].curso).not.toBeNull();
+      chip('Curso')!.click();
+      detectar();
+      expect(servicio.getMensual.calls.mostRecent().args[0].curso).toBeNull();
+      expect(component.formulario.value.curso).toBeNull();
+    });
+
+    it('con gráficas abiertas, quitar una etiqueta vuelve a pedir la tendencia una sola vez con los filtros nuevos; el reporte también una sola vez', () => {
+      crear();
+      poner('f-genero', 'F');
+      aplicar();
+      abrirGraficas();
+      expect(servicio.getTendencia).toHaveBeenCalledTimes(1);
+      expect(servicio.getTendencia.calls.mostRecent().args[0].genero).toBe('F');
+      servicio.getMensual.calls.reset();
+      chip('Género')!.click();
+      detectar();
+      expect(servicio.getMensual).toHaveBeenCalledTimes(1);
+      expect(servicio.getTendencia).toHaveBeenCalledTimes(2);
+      expect(servicio.getTendencia.calls.mostRecent().args[0].genero).toBe('');
+      expect(servicio.getTendencia.calls.mostRecent().args[1]).toBe(6);
+      detectar();
+      expect(servicio.getTendencia).toHaveBeenCalledTimes(2);
+    });
+
+    it('una etiqueta que no cambia lo que usa la tendencia (agrupar funcionarios) no la vuelve a pedir', () => {
+      servicio.getMensual.and.returnValue(of(reporte()));
+      crear();
+      abrirGraficas();
+      expect(servicio.getTendencia).toHaveBeenCalledTimes(1);
+      q<HTMLInputElement>('app-detalle-por-deporte .agrupar input')?.click();
+      detectar();
+      expect(servicio.getTendencia.calls.count()).toBe(1);
+    });
+
+    it('con la frecuencia de asistencia de un solo curso, quitar un filtro que no la afecta no repite su pedido', () => {
+      const unico = reporte({ filas: [reporte().filas[0]], detallePorDeporte: [] });
+      servicio.getMensual.and.returnValue(of(unico));
+      crear();
+      poner('f-genero', 'F');
+      aplicar();
+      abrirGraficas();
+      expect(servicio.getInscritosCurso).toHaveBeenCalledTimes(1);
+      chip('Género')!.click();
+      detectar();
+      expect(servicio.getInscritosCurso).toHaveBeenCalledTimes(1);
+    });
+
+    it('en la pestaña "Por deporte e instructor", quitar una etiqueta vuelve a pedir el resumen una sola vez con los filtros nuevos', async () => {
+      crear();
+      poner('f-genero', 'F');
+      aplicar();
+      await TestBed.inject(Router).navigateByUrl('/reportes/mensual/instructores');
+      detectar();
+      expect(servicio.getResumenDeporteInstructor).toHaveBeenCalledTimes(1);
+      chip('Género')!.click();
+      detectar();
+      expect(servicio.getResumenDeporteInstructor).toHaveBeenCalledTimes(2);
+      expect(servicio.getResumenDeporteInstructor.calls.mostRecent().args[0].genero).toBe('');
+      detectar();
+      expect(servicio.getResumenDeporteInstructor).toHaveBeenCalledTimes(2);
+    });
+
+    it('mientras se vuelve a pedir, las × están desactivadas (no se repite el pedido)', () => {
+      crear();
+      poner('f-genero', 'F');
+      aplicar();
+      servicio.getMensual.and.returnValue(new Subject<ReporteMensualDTO>());
+      chip('Género')!.click();
+      detectar();
+      expect(component.estado).toBe('cargando');
+      component.quitarFiltro('genero');
+      expect(servicio.getMensual.calls.count()).toBe(3);   // carga inicial, aplicar y el quitar: nunca uno más
+    });
+
+    it('desde el mensaje de "No hay resultados", "Quitar <filtro>" hace lo mismo que la ×', () => {
+      crear();
+      poner('f-genero', 'M');
+      poner('f-facultad', 'Salud');
+      servicio.getMensual.and.returnValue(of(reporte(VACIO)));
+      aplicar();
+      expect(qa('app-sin-resultados .botones button').map(b => (b.textContent ?? '').trim())).toEqual(['Quitar facultad', 'Quitar género', 'Limpiar filtros']);
+      servicio.getMensual.calls.reset();
+      servicio.getMensual.and.returnValue(of(reporte()));
+      qa('app-sin-resultados .botones button')[0].click();
+      detectar();
+      expect(servicio.getMensual).toHaveBeenCalledTimes(1);
+      expect(servicio.getMensual.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({ facultad: '', genero: 'M' }));
+      expect(component.estado).toBe('listo');
+    });
+
+    it('el mensaje de vacío con la combinación imposible repite el aviso de administrativos y contratistas', () => {
+      crear();
+      poner('f-dirigido', 'FUNCIONARIO');
+      poner('f-facultad', 'Salud');
+      servicio.getMensual.and.returnValue(of(reporte(VACIO)));
+      aplicar();
+      expect(q('app-sin-resultados .aviso-combinacion').textContent).toContain('administrativos y contratistas');
+      expect(q('app-sin-resultados .filtros-activos').textContent).toContain('Dirigido a: Solo para funcionarios');
+    });
+
+    it('la frase de resumen usa los totales del reporte (no los de la tendencia) y nombra los filtros', () => {
+      crear();
+      const t = reporte().totales!;
+      expect(q('.frase-resumen').tagName).toBe('OUTPUT');
+      expect(q('.frase-resumen').textContent).toContain(`Mostrando ${formatoNumero(t.inscritosTotal)} inscritos y ${formatoNumero(t.atencionesTotal)} atenciones de `);
+      poner('f-genero', 'F');
+      aplicar();
+      expect(q('.frase-resumen').textContent).toContain('Filtros: Género: Mujeres');
+      abrirGraficas();
+      expect(servicio.getTendencia).toHaveBeenCalled();
+      expect(q('.frase-resumen').textContent).toContain(formatoNumero(t.atencionesTotal));
+    });
   });
 });
