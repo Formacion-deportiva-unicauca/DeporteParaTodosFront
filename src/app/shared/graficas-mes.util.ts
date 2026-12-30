@@ -6,24 +6,28 @@ import { Medida, formatoNumero, valorDeFila } from './reporte-mensual.util';
  * Los colores son los tokens de src/styles/tokens.css; el naranja es del error y nunca se usa para datos.
  */
 
-/** Hombres: color primario. Mujeres: color terciario. Se usan igual en todas las gráficas y leyendas con género. */
+/**
+ * Hombres: color primario (#000066). Mujeres: rojo claro del secundario (#DB141C). Se usan igual en todas las gráficas y leyendas con género
+ * y en el PDF (que escribe los mismos valores en reporte-mensual-colores.ts, porque un PDF no entiende variables CSS).
+ */
 export const COLOR_GENERO_PANTALLA: Record<string, string> = {
   Hombres: 'var(--color-primario)',
-  Mujeres: 'var(--color-terciario)',
+  Mujeres: 'var(--color-secundario-light)',
 };
 
 /**
- * Cuatro vínculos con luminosidad distinta entre sí y contraste mínimo de 3:1 contra el blanco
- * (primario 17,6:1; secundario 8,5:1; terciario 4,8:1; accesibilidad 4,0:1). "Funcionarios" (agrupado) toma el color de Contratista.
+ * Cuatro vínculos de las familias tonal, verde de accesibilidad y neutra; ninguno es el color de Hombres (primario) ni el de Mujeres
+ * (secundario claro). Contraste contra el blanco: terciario 4,8:1; accesibilidad 4,0:1; primario claro 6,4:1; neutro 9,7:1 (todos sobre 3:1).
+ * "Funcionarios" (agrupado) toma el verde, que en esa dona no se repite.
  */
 export const COLOR_VINCULO_PANTALLA: Record<string, string> = {
-  Estudiante: 'var(--color-primario)',
-  Docente: 'var(--color-secundario)',
-  Administrativo: 'var(--color-terciario)',
-  Contratista: 'var(--color-accesibilidad)',
+  Estudiante: 'var(--color-terciario)',
+  Docente: 'var(--color-accesibilidad)',
+  Administrativo: 'var(--color-primario-light)',
+  Contratista: 'var(--color-neutro-texto)',
   Funcionarios: 'var(--color-accesibilidad)',
 };
-const COLOR_SIN_VINCULO = 'var(--color-neutro-texto)';
+const COLOR_SIN_VINCULO = 'var(--color-deshabilitado-texto)';
 
 export function colorDeVinculoPantalla(nombre: string): string {
   return COLOR_VINCULO_PANTALLA[nombre] ?? COLOR_SIN_VINCULO;

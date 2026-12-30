@@ -116,12 +116,13 @@ describe('PDF institucional del reporte mensual', () => {
     expect(() => crear(r)).not.toThrow();
   });
 
-  it('cada vínculo tiene su color y Docente (teal) no comparte el azul de Hombres', () => {
-    expect(COLOR_VINCULO['Docente']).toBe('#04B2B5');
+  it('cada vínculo tiene su color y Docente (verde) no comparte el de Hombres ni el de Mujeres', () => {
+    expect(COLOR_GENERO).toEqual({ Hombres: '#000066', Mujeres: '#DB141C' });
+    expect(COLOR_VINCULO['Docente']).toBe('#249300');
     expect(Object.values(COLOR_GENERO)).not.toContain(COLOR_VINCULO['Docente']);
     // El operador de relleno tal como jsPDF lo escribe para ese color debe estar en la página de las gráficas.
     const muestra = new jsPDF();
-    muestra.setFillColor('#04B2B5');
+    muestra.setFillColor('#249300');
     const operador = pagina(muestra, 1).split('\n').pop()!;
     expect(operador).toMatch(/rg$/);
     expect(pagina(crear(), 1)).toContain(operador);

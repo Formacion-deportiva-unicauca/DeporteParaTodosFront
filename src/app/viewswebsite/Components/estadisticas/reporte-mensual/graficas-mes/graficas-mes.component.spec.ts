@@ -165,14 +165,14 @@ describe('GraficasMesComponent', () => {
   });
 
   describe('colores', () => {
-    it('Hombres primario y Mujeres terciario en las barras y en las leyendas; ningún naranja', () => {
+    it('Hombres primario y Mujeres rojo claro del secundario en las barras y en las leyendas; ningún naranja', () => {
       cambiar(reporte());
       abrir();
       const rojo = (e: Element): string => (e as HTMLElement).style.background;
       expect(qa('.segmento.hombres').every(s => rojo(s).includes('--color-primario'))).toBeTrue();
-      expect(qa('.segmento.mujeres').every(s => rojo(s).includes('--color-terciario'))).toBeTrue();
+      expect(qa('.segmento.mujeres').every(s => rojo(s).includes('--color-secundario-light'))).toBeTrue();
       expect(qa('.leyenda-genero .muestra').map(m => (m as HTMLElement).style.background))
-        .toEqual(['var(--color-primario)', 'var(--color-terciario)']);
+        .toEqual(['var(--color-primario)', 'var(--color-secundario-light)']);
       const html = el.innerHTML.toLowerCase();
       expect(html).not.toContain('ed7d31');
       expect(html).not.toContain('--color-error');
