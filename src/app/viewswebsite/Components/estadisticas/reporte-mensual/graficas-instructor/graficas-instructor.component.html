@@ -1,0 +1,70 @@
+<section class="graficas" aria-labelledby="titulo-graficas-instructor">
+  <div class="cabecera">
+    <h2 id="titulo-graficas-instructor" class="titulo">Gráficas por deporte e instructor</h2>
+    <button type="button" class="btn-secundario" [attr.aria-expanded]="abierta" [attr.aria-controls]="idSeccion" (click)="alternar()">
+      <mat-icon aria-hidden="true">{{ abierta ? 'expand_less' : 'bar_chart' }}</mat-icon>
+      {{ abierta ? 'Ocultar gráficos' : 'Ver gráficos' }}
+    </button>
+  </div>
+
+  <div [id]="idSeccion" *ngIf="abierta">
+    <output class="estado" *ngIf="estado === 'cargando'" aria-busy="true">Cargando las gráficas…</output>
+    <div class="estado estado-error" *ngIf="estado === 'error'" role="alert">
+      <mat-icon aria-hidden="true" fontSet="material-icons-outlined">error_outline</mat-icon>
+      <p>No se pudieron cargar las gráficas porque el resumen no cargó.</p>
+      <button type="button" class="btn-secundario" (click)="reintentar.emit()">Reintentar</button>
+    </div>
+    <p class="estado" *ngIf="estado === 'vacio'">No hay actividad de instructores para los filtros elegidos; no hay nada que graficar.</p>
+
+    <div class="rejilla" *ngIf="estado === 'listo' && datos">
+      <!-- ¿Cuántos de los inscritos asisten? -->
+      <article class="tarjeta" aria-labelledby="gi-asistencia">
+        <h3 id="gi-asistencia" class="pregunta">¿Cuántos de los inscritos asisten?</h3>
+        <p class="apoyo">Inscritos y asistentes de cada deporte, con el porcentaje de asistencia al final.</p>
+        <p class="estado" *ngIf="!asistencia.barras.length">Ningún deporte tiene inscritos con estos filtros.</p>
+        <ng-container *ngIf="asistencia.barras.length">
+          <ul class="leyenda leyenda-fila" aria-label="Colores de las barras">
+            <li><span class="muestra" aria-hidden="true" [style.background]="colorInscritos"></span>Inscritos</li>
+            <li><span class="muestra" aria-hidden="true" [style.background]="colorAsistentes"></span>Asistentes</li>
+          </ul>
+          <div class="barras" role="img" [attr.aria-label]="etiquetaAsistencia()">
+            <div class="fila-barra" *ngFor="let b of asistencia.barras" aria-hidden="true">
+              <span class="nombre-barra" [attr.title]="b.deporte">{{ b.deporte }}</span>
+              <div class="par-barras">
+                <div class="pista-barra">
+                  <div class="barra" [style.--f]="b.fraccionInscritos" [style.background]="colorInscritos"></div>
+                  <span class="valor-barra">{{ numero(b.inscritos) }}</span>
+                </div>
+                <div class="pista-barra">
+                  <div class="barra" [style.--f]="b.fraccionAsistentes" [style.background]="colorAsistentes"></div>
+                  <span class="valor-barra">{{ numero(b.asistentes) }}</span>
+                </div>
+              </div>
+              <span class="porcentaje">{{ b.porcentaje }} %</span>
+            </div>
+          </div>
+        </ng-container>
+        <p class="apoyo nota" *ngIf="asistencia.nota">{{ asistencia.nota }}</p>
+        <p class="apoyo nota" *ngIf="asistencia.notaSinInscritos">{{ asistencia.notaSinInscritos }}</p>
+        <p class="apoyo nota">{{ notaAsistentes }}</p>
+      </article>
+
+      <!-- ¿Cuánto dicta cada instructor? -->
+      <article class="tarjeta" aria-labelledby="gi-instructores">
+        <h3 id="gi-instructores" class="pregunta">¿Cuánto dicta cada instructor?</h3>
+        <p class="apoyo">Cursos ofertados por instructor; al final de cada barra, sus atenciones del mes.</p>
+        <p class="estado" *ngIf="!instructores.barras.length">No hay instructores con actividad con estos filtros.</p>
+        <div class="barras" role="img" *ngIf="instructores.barras.length" [attr.aria-label]="etiquetaInstructores()">
+          <div class="fila-barra fila-instructor" *ngFor="let b of instructores.barras" aria-hidden="true">
+            <span class="nombre-barra" [attr.title]="b.nombre">{{ b.nombre }}</span>
+            <div class="pista-barra">
+              <div class="barra" [style.--f]="b.fraccion" [style.background]="b.sinInstructor ? colorSinInstructor : colorInstructor"></div>
+              <span class="texto-barra">{{ b.texto }}</span>
+            </div>
+          </div>
+        </div>
+        <p class="apoyo nota" *ngIf="instructores.nota">{{ instructores.nota }}</p>
+      </article>
+    </div>
+  </div>
+</section>

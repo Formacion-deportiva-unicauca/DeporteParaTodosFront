@@ -1,8 +1,11 @@
+import { COLOR_GENERO, COLOR_VINCULO, colorDeVinculo } from './reporte-mensual-colores';
 import { FilaReporteDTO, ReporteMensualDTO } from '../Models/DTOs/reporte-mensual-dto';
 import {
-  COLOR_GENERO_PANTALLA, COLOR_VINCULO_PANTALLA, MAXIMO_CURSOS, colorDeVinculoPantalla, donaGenero, donaVinculo, fraseDeMedida,
+  COLOR_GENERO_PANTALLA, COLOR_VINCULO_PANTALLA, GRUPOS_FRECUENCIA, MAXIMO_CURSOS, colorDeVinculoPantalla, cursoUnico, frecuenciaAsistencia, donaGenero, donaVinculo, fraseDeMedida,
   porcentajesQueSuman100, tituloDeCursos, topCursos, vinculosEsperados,
 } from './graficas-mes.util';
+
+const contieneNaranja = (valor: string): boolean => /ed7d31|--color-error|ec6c1f|orange|naranja/i.test(valor);
 
 /** Datos ficticios. */
 const fila = (curso: string, ah: number, am: number, ih = ah, im = am): FilaReporteDTO => ({
@@ -35,15 +38,42 @@ describe('graficas-mes.util', () => {
   });
 
   describe('colores', () => {
-    const contiene = (valor: string): boolean => /ed7d31|--color-error|ec6c1f|orange|naranja/i.test(valor);
 
-    it('Hombres con el primario y Mujeres con el terciario, ambos tokens', () => {
-      expect(COLOR_GENERO_PANTALLA).toEqual({ Hombres: 'var(--color-primario)', Mujeres: 'var(--color-terciario)' });
+    it('Hombres con el primario y Mujeres con el rojo claro del secundario, ambos tokens', () => {
+      expect(COLOR_GENERO_PANTALLA).toEqual({ Hombres: 'var(--color-primario)', Mujeres: 'var(--color-secundario-light)' });
+    });
+
+    it('no queda ninguno de los colores antiguos (terciario para Mujeres, naranja, azul 0051C6)', () => {
+      expect(COLOR_GENERO_PANTALLA['Mujeres']).not.toContain('terciario');
+      expect(JSON.stringify([COLOR_GENERO, COLOR_VINCULO]).toLowerCase()).not.toMatch(/ec6c1f|0051c6|04b2b5|4c19af|249337|001282/);
+    });
+
+    /** Lee el valor real de un token: tokens.css está cargado en las pruebas. */
+    const token = (variable: string): string => getComputedStyle(document.documentElement).getPropertyValue(variable.replace(/^var\(|\)$/g, '')).trim().toUpperCase();
+
+    it('el PDF usa los mismos colores que la pantalla (los hex de la constante son los de los tokens)', () => {
+      for (const g of ['Hombres', 'Mujeres']) expect(COLOR_GENERO[g]).toBe(token(COLOR_GENERO_PANTALLA[g]));
+      for (const v of Object.keys(COLOR_VINCULO_PANTALLA)) expect(COLOR_VINCULO[v]).toBe(token(COLOR_VINCULO_PANTALLA[v]));
+      expect(colorDeVinculo('Sin vínculo')).toBe(token(colorDeVinculoPantalla('Sin vínculo')));
+    });
+
+    it('los vínculos no repiten ni los colores de género ni el fallback, y superan 3:1 contra el blanco', () => {
+      const luz = (hex: string): number => {
+        const c = [1, 3, 5].map(i => parseInt(hex.substr(i, 2), 16) / 255).map(x => (x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4)));
+        return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+      };
+      const vinculos = ['Estudiante', 'Docente', 'Administrativo', 'Contratista'].map(v => colorDeVinculoPantalla(v));
+      const genero = Object.values(COLOR_GENERO_PANTALLA);
+      expect(vinculos.filter(c => genero.includes(c))).toHaveSize(0);
+      expect(vinculos).not.toContain(colorDeVinculoPantalla('Sin vínculo'));
+      const luces = vinculos.map(c => luz(token(c)));
+      expect(new Set(luces.map(l => l.toFixed(2))).size).toBe(4);
+      for (const c of [...vinculos, ...genero]) expect(1.05 / (luz(token(c)) + 0.05)).toBeGreaterThanOrEqual(3);
     });
 
     it('ningún color de las gráficas es naranja ni usa el token de error', () => {
       const todos = [...Object.values(COLOR_GENERO_PANTALLA), ...Object.values(COLOR_VINCULO_PANTALLA), colorDeVinculoPantalla('Sin vínculo')];
-      expect(todos.filter(contiene)).toHaveSize(0);
+      expect(todos.filter(contieneNaranja)).toHaveSize(0);
       expect(todos.every(c => /^var\(--color-[a-z-]+\)$/.test(c))).toBeTrue();
     });
 
@@ -66,7 +96,7 @@ describe('graficas-mes.util', () => {
       expect(d.total).toBe(177);
       expect(d.rebanadas.map(r => r.texto)).toEqual(['Hombres · 105 · 59 %', 'Mujeres · 72 · 41 %']);
       expect(d.rebanadas.reduce((a, r) => a + r.porcentaje, 0)).toBe(100);
-      expect(d.rebanadas.map(r => r.color)).toEqual(['var(--color-primario)', 'var(--color-terciario)']);
+      expect(d.rebanadas.map(r => r.color)).toEqual(['var(--color-primario)', 'var(--color-secundario-light)']);
       expect(d.resumen).toContain('Hombres: 105 (59 %)');
     });
 
@@ -155,6 +185,43 @@ describe('graficas-mes.util', () => {
     it('el resumen accesible lleva el nombre completo de cada curso', () => {
       const largo = 'Curso con un nombre muy largo que se corta en pantalla';
       expect(topCursos(reporte([fila(largo, 3, 1)]), 'atenciones').resumen).toBe(`${largo}: 4 (hombres 3, mujeres 1)`);
+    });
+  });
+
+  describe('frecuenciaAsistencia', () => {
+    it('agrupa en No asistió, 1 vez, 2 a 3 veces y 4 o más veces, con los límites exactos', () => {
+      const d = frecuenciaAsistencia([0, 1, 2, 3, 4, 10]);
+      expect(d.rebanadas.map(r => [r.nombre, r.valor])).toEqual([['No asistió', 1], ['1 vez', 1], ['2 a 3 veces', 2], ['4 o más veces', 2]]);
+      expect(d.total).toBe(6);
+    });
+
+    it('los porcentajes suman 100 y los grupos vacíos aparecen con 0', () => {
+      const d = frecuenciaAsistencia([1, 1, 1]);
+      expect(d.rebanadas.reduce((a, r) => a + r.porcentaje, 0)).toBe(100);
+      expect(d.rebanadas.map(r => r.texto)).toEqual(['No asistió · 0 · 0 %', '1 vez · 3 · 100 %', '2 a 3 veces · 0 · 0 %', '4 o más veces · 0 · 0 %']);
+    });
+
+    it('sin inscritos el total es 0 y todo vale 0', () => {
+      const d = frecuenciaAsistencia([]);
+      expect(d.total).toBe(0);
+      expect(d.rebanadas.every(r => r.valor === 0 && r.porcentaje === 0)).toBeTrue();
+    });
+
+    it('sus colores no son de género, de vínculo ni el naranja de error', () => {
+      const propios = GRUPOS_FRECUENCIA.map(g => g.color);
+      const otros = [...Object.values(COLOR_GENERO_PANTALLA), ...Object.values(COLOR_VINCULO_PANTALLA)];
+      expect(propios.filter(c => otros.includes(c))).toHaveSize(0);
+      expect(propios.filter(contieneNaranja)).toHaveSize(0);
+      expect(new Set(propios).size).toBe(4);
+    });
+  });
+
+  describe('cursoUnico', () => {
+    it('devuelve el curso solo si el reporte tiene exactamente uno', () => {
+      expect(cursoUnico(reporte([fila('Curso uno', 1, 1)]))).toEqual({ categoria: 'Recreativo', curso: 'Curso uno' });
+      expect(cursoUnico(reporte([]))).toBeNull();
+      expect(cursoUnico(reporte([fila('Curso uno', 1, 1), fila('Curso dos', 1, 1)]))).toBeNull();
+      expect(cursoUnico(null)).toBeNull();
     });
   });
 });

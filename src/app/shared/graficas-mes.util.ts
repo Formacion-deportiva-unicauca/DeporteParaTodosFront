@@ -6,24 +6,28 @@ import { Medida, formatoNumero, valorDeFila } from './reporte-mensual.util';
  * Los colores son los tokens de src/styles/tokens.css; el naranja es del error y nunca se usa para datos.
  */
 
-/** Hombres: color primario. Mujeres: color terciario. Se usan igual en todas las gráficas y leyendas con género. */
+/**
+ * Hombres: color primario (#000066). Mujeres: rojo claro del secundario (#DB141C). Se usan igual en todas las gráficas y leyendas con género
+ * y en el PDF (que escribe los mismos valores en reporte-mensual-colores.ts, porque un PDF no entiende variables CSS).
+ */
 export const COLOR_GENERO_PANTALLA: Record<string, string> = {
   Hombres: 'var(--color-primario)',
-  Mujeres: 'var(--color-terciario)',
+  Mujeres: 'var(--color-secundario-light)',
 };
 
 /**
- * Cuatro vínculos con luminosidad distinta entre sí y contraste mínimo de 3:1 contra el blanco
- * (primario 17,6:1; secundario 8,5:1; terciario 4,8:1; accesibilidad 4,0:1). "Funcionarios" (agrupado) toma el color de Contratista.
+ * Cuatro vínculos de las familias tonal, verde de accesibilidad y neutra; ninguno es el color de Hombres (primario) ni el de Mujeres
+ * (secundario claro). Contraste contra el blanco: terciario 4,8:1; accesibilidad 4,0:1; primario claro 6,4:1; neutro 9,7:1 (todos sobre 3:1).
+ * "Funcionarios" (agrupado) toma el verde, que en esa dona no se repite.
  */
 export const COLOR_VINCULO_PANTALLA: Record<string, string> = {
-  Estudiante: 'var(--color-primario)',
-  Docente: 'var(--color-secundario)',
-  Administrativo: 'var(--color-terciario)',
-  Contratista: 'var(--color-accesibilidad)',
+  Estudiante: 'var(--color-terciario)',
+  Docente: 'var(--color-accesibilidad)',
+  Administrativo: 'var(--color-primario-light)',
+  Contratista: 'var(--color-neutro-texto)',
   Funcionarios: 'var(--color-accesibilidad)',
 };
-const COLOR_SIN_VINCULO = 'var(--color-neutro-texto)';
+const COLOR_SIN_VINCULO = 'var(--color-deshabilitado-texto)';
 
 export function colorDeVinculoPantalla(nombre: string): string {
   return COLOR_VINCULO_PANTALLA[nombre] ?? COLOR_SIN_VINCULO;
@@ -172,4 +176,33 @@ export function topCursos(reporte: ReporteMensualDTO, medida: Medida, maximo = M
     ? `Mostrando los ${maximo} con más ${palabra} de ${formatoNumero(con.length)} cursos. Use los filtros de Deporte o Categoría, o la tabla Detalle por curso, para ver los demás.`
     : '';
   return { barras, cursosConDatos: con.length, nota, resumen: barras.map(b => b.etiqueta).join('; ') };
+}
+
+// ───────────────────────── Frecuencia de asistencia (un solo curso) ─────────────────────────
+
+/** Los cuatro grupos de la dona "¿Con qué frecuencia asisten?", en orden. Colores: ninguno es de género ni de vínculo. */
+export const GRUPOS_FRECUENCIA: { nombre: string; color: string }[] = [
+  { nombre: 'No asistió', color: 'var(--color-deshabilitado-texto)' },
+  { nombre: '1 vez', color: 'var(--color-pdi-4)' },
+  { nombre: '2 a 3 veces', color: 'var(--color-pdi-3)' },
+  { nombre: '4 o más veces', color: 'var(--color-pdi-5)' },
+];
+
+function grupoDeFrecuencia(atenciones: number): number {
+  return atenciones <= 0 ? 0 : atenciones === 1 ? 1 : atenciones <= 3 ? 2 : 3;
+}
+
+/** Agrupa a las personas por número de atenciones: solo recibe y devuelve cifras (ningún dato personal). El total es el de inscritos. */
+export function frecuenciaAsistencia(atenciones: number[]): DatosDona {
+  const cuentas = GRUPOS_FRECUENCIA.map(() => 0);
+  atenciones.forEach(a => { cuentas[grupoDeFrecuencia(a)]++; });
+  return construirDona(GRUPOS_FRECUENCIA.map((g, i) => ({ nombre: g.nombre, valor: cuentas[i], color: g.color })));
+}
+
+/** El curso del reporte cuando el reporte aplicado tiene exactamente uno; si no, null. La categoría sale del detalle (la que pide el endpoint). */
+export function cursoUnico(reporte: ReporteMensualDTO | null): { categoria: string; curso: string } | null {
+  if (!reporte || reporte.filas.length !== 1) return null;
+  const f = reporte.filas[0];
+  const deDetalle = (reporte.detallePorDeporte ?? []).flatMap(d => d.cursos).filter(c => c.curso === f.curso);
+  return { categoria: deDetalle.length === 1 ? deDetalle[0].categoria : f.modalidad, curso: f.curso };
 }

@@ -1,0 +1,48 @@
+:host { display: block; margin-top: 1.5rem; }
+.graficas { padding: 1rem 1.25rem 1.25rem; border-radius: var(--radio-tarjeta); background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12); }
+.cabecera { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; margin-bottom: 0.75rem; }
+.titulo { margin: 0; font-family: var(--fuente-titulos); font-size: var(--texto-h6); font-weight: 700; color: var(--color-primario); }
+.btn-secundario { display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem; min-height: 44px; padding: 0 1.25rem; border: 2px solid var(--color-primario); border-radius: var(--radio-total); background: #fff;
+  font-family: var(--fuente-cuerpo); font-size: var(--texto-boton-1); font-weight: 600; letter-spacing: 1.25px; text-transform: uppercase; color: var(--color-primario); cursor: pointer; }
+.btn-secundario:hover { background: var(--color-tonal-95); }
+.btn-secundario:focus-visible { outline: 3px solid var(--color-terciario); outline-offset: 2px; }
+
+.estado { display: flex; flex-direction: column; align-items: center; gap: 0.5rem; margin: 1rem 0; padding: 1.5rem 1rem; text-align: center; font-size: var(--texto-cuerpo-2); color: var(--color-neutro-texto); }
+.estado-error { border-left: 4px solid var(--color-error); border-radius: var(--radio-pequeno); background: var(--color-error-contenedor); color: var(--color-sobre-error-contenedor); }
+.estado-error mat-icon { color: var(--color-error); }
+.estado-error p { margin: 0; }
+
+.rejilla { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
+.tarjeta { min-width: 0; padding: 1rem 1.25rem; border: 1px solid var(--color-borde-suave); border-radius: var(--radio-tarjeta); }
+.pregunta { margin: 0; font-family: var(--fuente-titulos); font-size: var(--texto-subtitulo-1); font-weight: 700; color: var(--color-primario); }
+.apoyo { margin: 0.25rem 0 0.75rem; font-size: var(--texto-caption); color: var(--color-neutro-texto); }
+.nota { margin: 0.5rem 0 0; }
+.tarjeta .estado { margin: 0.5rem 0; padding: 1rem; }
+
+.leyenda { display: flex; gap: 0.35rem 1.25rem; flex-wrap: wrap; margin: 0 0 0.75rem; padding: 0; list-style: none; font-size: var(--texto-cuerpo-3); color: var(--color-neutro-texto); }
+.leyenda li { display: flex; align-items: center; gap: 0.5rem; }
+.muestra { flex: 0 0 auto; width: 14px; height: 14px; border-radius: 3px; }
+
+/* Barras horizontales: grosor fijo, la altura depende del número de filas */
+.barras { display: flex; flex-direction: column; gap: 0.75rem; }
+.fila-barra { display: grid; grid-template-columns: minmax(0, 12rem) minmax(0, 1fr) 3.5rem; align-items: center; gap: 0.75rem; }
+.fila-instructor { grid-template-columns: minmax(0, 12rem) minmax(0, 1fr); }
+.nombre-barra { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--texto-cuerpo-3); color: var(--color-neutro-texto); }
+.par-barras { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.pista-barra { display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
+.barra { flex: 0 0 auto; width: calc((100% - 3.5rem) * var(--f, 0)); height: 18px; min-width: 2px; border-radius: 4px; }
+.fila-instructor .barra { width: calc((100% - 15rem) * var(--f, 0)); height: 22px; }
+.valor-barra { flex: 0 0 auto; width: 3rem; font-size: var(--texto-overline); font-weight: 600; font-variant-numeric: tabular-nums; color: var(--color-neutro-texto); }
+.texto-barra { flex: 0 1 auto; min-width: 0; font-size: var(--texto-cuerpo-3); color: var(--color-neutro-texto); }
+.porcentaje { font-size: var(--texto-cuerpo-3); font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; color: var(--color-primario); }
+
+/* Celular: el nombre va encima de las barras y el porcentaje al lado */
+@media (max-width: 767.98px) {
+  .graficas { padding: 0.75rem; }
+  .tarjeta { padding: 0.75rem; }
+  .fila-barra { grid-template-columns: minmax(0, 1fr) 3.5rem; row-gap: 0.25rem; }
+  .fila-instructor { grid-template-columns: minmax(0, 1fr); }
+  .nombre-barra { grid-column: 1 / -1; }
+  .fila-instructor .pista-barra { flex-direction: column; align-items: flex-start; gap: 0.25rem; }
+  .fila-instructor .barra { width: calc(100% * var(--f, 0)); }
+}
