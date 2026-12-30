@@ -31,13 +31,14 @@ const listado = (atenciones: number[]): ListadoInscritosDTO => ({
   personas: atenciones.map((a, i) => ({ nombreCompleto: `Estudiante Ficticio ${i + 1}`, vinculo: 'Estudiante', programa: null, grupo: null, atenciones: a })),
 });
 
-/** Serie ficticia de n meses que termina en octubre de 2026: inscritos (h, m) y atenciones (h, m) los fija la función. */
-const serie = (n: number, valores: (i: number) => { ins: [number, number]; ate: [number, number] } = i => ({ ins: [10 + i, 8], ate: [20 + i, 10] })): TendenciaDTO => ({
+/** Serie ficticia de n meses que termina en el mes "yyyy-MM" dado (por omisión diciembre de 2026): inscritos (h, m) y atenciones (h, m) los fija la función. */
+const serie = (n: number, valores: (i: number) => { ins: [number, number]; ate: [number, number] } = i => ({ ins: [10 + i, 8], ate: [20 + i, 10] }), fin = '2026-12'): TendenciaDTO => ({
   meses: Array.from({ length: n }, (_, i): MesTendenciaDTO => {
-    const k = 10 - (n - 1 - i);
+    const anioFin = Number(fin.slice(0, 4));
+    const k = Number(fin.slice(5)) - (n - 1 - i);
     const v = valores(i);
     return {
-      anio: k > 0 ? 2026 : 2025, mes: k > 0 ? k : k + 12,
+      anio: k > 0 ? anioFin : anioFin - 1, mes: k > 0 ? k : k + 12,
       inscritos: { hombres: v.ins[0], mujeres: v.ins[1], sinDato: 0, total: v.ins[0] + v.ins[1] },
       atenciones: { hombres: v.ate[0], mujeres: v.ate[1], sinDato: 0, total: v.ate[0] + v.ate[1] },
       personasDistintasInscritas: 0, personasDistintasAtendidas: 0,
@@ -67,7 +68,7 @@ describe('GraficasMesComponent', () => {
 
   beforeEach(() => {
     servicio = jasmine.createSpyObj('ReporteMensualService', ['getInscritosCurso', 'getTendencia']);
-    servicio.getTendencia.and.callFake((_f, meses) => of(serie(meses)));
+    servicio.getTendencia.and.callFake((f, meses) => of(serie(meses, undefined, f.mes)));
     servicio.getInscritosCurso.and.returnValue(of(listado([])));
     TestBed.configureTestingModule({ providers: [{ provide: ReporteMensualService, useValue: servicio }] });
     fixture = TestBed.createComponent(GraficasMesComponent);
@@ -181,13 +182,13 @@ describe('GraficasMesComponent', () => {
     });
 
     it('sin más de 10 cursos no hay nota', () => {
-      expect(q('.tarjeta-ancha .nota')).toBeNull();
+      expect(q('.tarjeta-ancha:not([aria-labelledby=g-tendencia]) .nota')).toBeNull();
     });
 
     it('con más de 10 cursos muestra solo 10 y la nota', () => {
       cambiar(reporte(Array.from({ length: 13 }, (_, i) => fila(`Curso ${i + 1}`, i + 3, 1))));
       expect(qa('.fila-barra')).toHaveSize(10);
-      expect(q('.tarjeta-ancha .nota').textContent).toContain('Mostrando los 10 con más atenciones de 13 cursos.');
+      expect(q('.tarjeta-ancha:not([aria-labelledby=g-tendencia]) .nota').textContent).toContain('Mostrando los 10 con más atenciones de 13 cursos.');
     });
 
     it('la altura de la gráfica de cursos depende del número de cursos: no se estira', () => {
@@ -410,15 +411,22 @@ describe('GraficasMesComponent', () => {
     });
   });
 
-  describe('tendencia mensual: ¿Cómo vamos frente a los meses anteriores?', () => {
+  describe('tendencia del semestre: ¿Cómo vamos frente a los meses anteriores?', () => {
     const FILTROS = filtrosVacios('2026-10');
     const tarjeta = (): HTMLElement => q('article[aria-labelledby=g-tendencia]');
     const columnas = (): HTMLElement[] => qa('article[aria-labelledby=g-tendencia] .columna');
+    const medidaInscritos = (): void => { (qa('.selector-vista .segmentado button')[1] as HTMLButtonElement).click(); detectar(); };
+    const comparacion = (): string => tarjeta().querySelector('.comparacion')!.textContent!.trim();
     const abrirConFiltros = (r = reporte(), f = FILTROS): void => {
       componente.filtros = f;
       cambiar(r);
       abrir();
     };
+    /** Reporte de otro mes (el del filtro y el de la respuesta coinciden). */
+    const delMes = (anio: number, mes: number): ReporteMensualDTO => reporte(undefined, { anio, mes });
+    const filtrosDe = (anio: number, mes: number) => filtrosVacios(`${anio}-${String(mes).padStart(2, '0')}`);
+
+    beforeEach(() => { componente.mesReal = '2026-12'; });
 
     it('la sección se llama "Gráficas" y la tarjeta de tendencia es la primera y ocupa todo el ancho', () => {
       abrirConFiltros();
@@ -428,12 +436,17 @@ describe('GraficasMesComponent', () => {
       expect(tarjeta().querySelector('.pregunta')!.textContent!.trim()).toBe('¿Cómo vamos frente a los meses anteriores?');
     });
 
-    it('no pide nada con la sección cerrada y pide una sola vez al abrirla, con los filtros aplicados y 6 meses', () => {
+    it('no pide nada con la sección cerrada y pide una sola vez al abrirla: el último mes del semestre (diciembre) con 5 meses', () => {
       componente.filtros = FILTROS;
       cambiar(reporte());
       expect(servicio.getTendencia).not.toHaveBeenCalled();
       abrir();
-      expect(servicio.getTendencia).toHaveBeenCalledOnceWith(FILTROS, 6);
+      expect(servicio.getTendencia).toHaveBeenCalledOnceWith({ ...FILTROS, mes: '2026-12' }, 5);
+    });
+
+    it('el periodo I (febrero a julio) se pide con julio y 6 meses', () => {
+      abrirConFiltros(delMes(2026, 3), filtrosDe(2026, 3));
+      expect(servicio.getTendencia).toHaveBeenCalledOnceWith({ ...filtrosDe(2026, 3), mes: '2026-07' }, 6);
     });
 
     it('sin filtros aplicados no pide nada', () => {
@@ -454,22 +467,34 @@ describe('GraficasMesComponent', () => {
       const compartido: EstadoTendencia = componente.tendencia;
       const otro = TestBed.createComponent(GraficasMesComponent);
       otro.componentInstance.tendencia = compartido;
+      otro.componentInstance.mesReal = '2026-12';
       otro.componentInstance.filtros = { ...FILTROS };
       otro.componentInstance.reporte = reporte();
       otro.componentInstance.abierta = true;
       otro.componentInstance.ngOnChanges();
       otro.detectChanges();
       expect(servicio.getTendencia).toHaveBeenCalledTimes(1);
-      expect(otro.nativeElement.querySelectorAll('article[aria-labelledby=g-tendencia] .columna').length).toBe(6);
+      expect(otro.nativeElement.querySelectorAll('article[aria-labelledby=g-tendencia] .columna').length).toBe(5);
     });
 
-    it('vuelve a pedir cuando cambian el mes o cualquier filtro aplicado', () => {
+    it('cambiar el mes del reporte dentro del mismo semestre no vuelve a pedir', () => {
       abrirConFiltros();
-      componente.filtros = filtrosVacios('2026-09');
+      componente.filtros = filtrosDe(2026, 9);
+      cambiar(delMes(2026, 9));
+      componente.filtros = filtrosDe(2026, 12);
+      cambiar(delMes(2026, 12));
+      expect(servicio.getTendencia).toHaveBeenCalledTimes(1);
+      expect(columnas()).toHaveSize(5);
+    });
+
+    it('cambiar de semestre o de cualquier filtro aplicado vuelve a pedir una vez', () => {
+      abrirConFiltros();
+      componente.filtros = filtrosDe(2026, 7);
+      cambiar(delMes(2026, 7));
+      expect(servicio.getTendencia).toHaveBeenCalledTimes(2);
+      componente.filtros = { ...filtrosDe(2026, 7), genero: 'F' };
       componente.ngOnChanges();
-      componente.filtros = { ...filtrosVacios('2026-09'), genero: 'F' };
-      componente.ngOnChanges();
-      componente.filtros = { ...filtrosVacios('2026-09'), genero: 'F', curso: { categoria: 'Recreativo', curso: 'Curso uno' } };
+      componente.filtros = { ...filtrosDe(2026, 7), genero: 'F', curso: { categoria: 'Recreativo', curso: 'Curso uno' } };
       componente.ngOnChanges();
       expect(servicio.getTendencia).toHaveBeenCalledTimes(4);
     });
@@ -481,89 +506,127 @@ describe('GraficasMesComponent', () => {
       expect(servicio.getTendencia).toHaveBeenCalledTimes(1);
     });
 
-    it('dibuja una barra por mes, del más antiguo al más reciente, con el total sobre cada una', () => {
+    it('dibuja una barra por mes del semestre, del más antiguo al más reciente, con el total sobre cada una', () => {
       abrirConFiltros();
-      expect(columnas()).toHaveSize(6);
-      expect(columnas().map(c => c.querySelector('.mes-columna')!.textContent!.trim())).toEqual(['may', 'jun', 'jul', 'ago', 'sep', 'oct']);
-      expect(columnas().map(c => c.querySelector('.total-columna')!.textContent!.trim())).toEqual(['30', '31', '32', '33', '34', '35']);
+      expect(columnas()).toHaveSize(5);
+      expect(columnas().map(c => c.querySelector('.mes-columna')!.textContent!.trim())).toEqual(['ago', 'sep', 'oct', 'nov', 'dic']);
+      expect(columnas().map(c => c.querySelector('.total-columna')!.textContent!.trim())).toEqual(['30', '31', '32', '33', '34']);
+    });
+
+    it('el título y el subtítulo nombran el semestre y su rango, y no hay selector de 6 o 12 meses', () => {
+      abrirConFiltros();
+      expect(tarjeta().querySelector('.subtitulo-tendencia')!.textContent!.trim()).toBe('Atenciones del semestre 2026-2 (ago – dic 2026)');
+      expect(tarjeta().querySelector('.selector-meses')).toBeNull();
+      expect(tarjeta().querySelector('.pista-desplazar')).toBeNull();
+      expect(tarjeta().textContent).not.toMatch(/6 meses|12 meses/);
     });
 
     it('la barra es una sola por mes, apilada Hombres y Mujeres con los colores de las demás gráficas', () => {
       abrirConFiltros();
-      const tramos = Array.from(columnas()[5].querySelectorAll('.tramo')) as HTMLElement[];
+      const tramos = Array.from(columnas()[2].querySelectorAll('.tramo')) as HTMLElement[];
       expect(tramos).toHaveSize(2);
-      expect(tramos.map(t => t.style.flexGrow)).toEqual(['10', '25']);
+      expect(tramos.map(t => t.style.flexGrow)).toEqual(['10', '22']);
       expect(tramos[0].style.background).toContain('var(--color-secundario-light)');
       expect(tramos[1].style.background).toContain('var(--color-primario)');
       expect(qa('article[aria-labelledby=g-tendencia] .leyenda-genero .muestra').map(m => m.style.background))
         .toEqual(['var(--color-primario)', 'var(--color-secundario-light)']);
     });
 
-    it('destaca el mes del reporte: etiqueta en negrita y marca "Mes actual" solo en la última', () => {
+    it('destaca solo el mes del reporte (octubre): etiqueta en negrita y marca "Mes del reporte" porque no es el mes real', () => {
       abrirConFiltros();
       expect(columnas().filter(c => c.classList.contains('actual'))).toHaveSize(1);
-      expect(columnas()[5].classList).toContain('actual');
-      expect(columnas()[5].querySelector('.marca-actual')!.textContent).toContain('Mes actual');
-      expect(columnas().slice(0, 5).every(c => c.querySelector('.marca-actual')!.textContent!.trim() === '')).toBeTrue();
-      expect(getComputedStyle(columnas()[5].querySelector('.mes-columna')!).fontWeight).toBe('700');
+      expect(columnas()[2].classList).toContain('actual');
+      expect(columnas()[2].querySelector('.marca-actual')!.textContent).toContain('Mes del reporte');
+      expect(tarjeta().textContent).not.toContain('Mes actual');
+      expect(getComputedStyle(columnas()[2].querySelector('.mes-columna')!).fontWeight).toBe('700');
       expect(getComputedStyle(columnas()[0].querySelector('.mes-columna')!).fontWeight).not.toBe('700');
+    });
+
+    it('la marca dice "Mes actual" solo si el mes del reporte es el mes real de hoy', () => {
+      componente.mesReal = '2026-10';
+      abrirConFiltros();
+      expect(columnas()[2].querySelector('.marca-actual')!.textContent).toContain('Mes actual');
     });
 
     it('con la medida Atenciones usa atenciones, con Inscritos usa inscritos, y el título y la explicación cambian sin pedir de nuevo', () => {
       abrirConFiltros();
-      expect(tarjeta().textContent).toContain('Atenciones de los últimos 6 meses');
-      expect(columnas()[5].querySelector('.total-columna')!.textContent!.trim()).toBe('35');
-      (qa('.selector-vista .segmentado button')[1] as HTMLButtonElement).click();
-      detectar();
-      expect(tarjeta().textContent).toContain('Inscritos de los últimos 6 meses');
+      expect(tarjeta().textContent).toContain('Atenciones del semestre 2026-2');
+      expect(columnas()[2].querySelector('.total-columna')!.textContent!.trim()).toBe('32');
+      medidaInscritos();
+      expect(tarjeta().textContent).toContain('Inscritos del semestre 2026-2');
       expect(tarjeta().textContent).toContain('Inscritos: personas con inscripción vigente durante el mes.');
-      expect(columnas()[5].querySelector('.total-columna')!.textContent!.trim()).toBe('23');
+      expect(columnas()[2].querySelector('.total-columna')!.textContent!.trim()).toBe('20');
       expect(servicio.getTendencia).toHaveBeenCalledTimes(1);
     });
 
-    it('muestra la comparación con el mes anterior de la medida elegida', () => {
+    it('muestra la comparación con el mes anterior del mismo semestre y de la medida elegida', () => {
       abrirConFiltros();
-      expect(tarjeta().querySelector('.comparacion')!.textContent!.trim()).toBe('Frente al mes anterior: +1 (+3 %)');
-      (qa('.selector-vista .segmentado button')[1] as HTMLButtonElement).click();
-      detectar();
-      expect(tarjeta().querySelector('.comparacion')!.textContent!.trim()).toBe('Frente al mes anterior: +1 (+5 %)');
+      expect(comparacion()).toBe('Frente al mes anterior: +1 (+3 %)');
+      medidaInscritos();
+      expect(comparacion()).toBe('Frente al mes anterior: +1 (+5 %)');
     });
 
-    it('baja: muestra la diferencia negativa; con el mes anterior en 0 dice que no hay datos; igual', () => {
-      servicio.getTendencia.and.returnValue(of(serie(3, i => ({ ins: [10, 10], ate: [[10, 10], [8, 4], [3, 1]][i] as [number, number] }))));
+    it('baja: muestra la diferencia negativa; igual', () => {
+      servicio.getTendencia.and.returnValue(of(serie(5, i => ({ ins: [10, 10], ate: [[10, 10], [8, 4], [3, 1], [3, 1], [3, 1]][i] as [number, number] }))));
       abrirConFiltros();
-      expect(tarjeta().querySelector('.comparacion')!.textContent!.trim()).toBe('Frente al mes anterior: -8 (-67 %)');
-      (qa('.selector-vista .segmentado button')[1] as HTMLButtonElement).click();
-      detectar();
-      expect(tarjeta().querySelector('.comparacion')!.textContent!.trim()).toBe('Frente al mes anterior: igual');
+      expect(comparacion()).toBe('Frente al mes anterior: -8 (-67 %)');
+      medidaInscritos();
+      expect(comparacion()).toBe('Frente al mes anterior: igual');
     });
 
     it('con el mes anterior en 0 no calcula porcentaje', () => {
-      servicio.getTendencia.and.returnValue(of(serie(3, i => ({ ins: [i === 2 ? 5 : 0, 0], ate: [0, 0] }))));
+      servicio.getTendencia.and.returnValue(of(serie(5, i => ({ ins: [i === 2 ? 5 : 0, 0], ate: [0, 0] }))));
       abrirConFiltros();
-      (qa('.selector-vista .segmentado button')[1] as HTMLButtonElement).click();
-      detectar();
-      expect(tarjeta().querySelector('.comparacion')!.textContent!.trim()).toBe('Sin datos del mes anterior');
+      medidaInscritos();
+      expect(comparacion()).toBe('Sin datos del mes anterior');
     });
 
-    it('selector Últimos 6 meses | Últimos 12 meses: empieza en 6, pide 12 una sola vez y dibuja 12 barras', () => {
+    it('en el primer mes del semestre (agosto) no se compara con el semestre anterior', () => {
+      abrirConFiltros(delMes(2026, 8), filtrosDe(2026, 8));
+      expect(columnas()[0].classList).toContain('actual');
+      expect(comparacion()).toBe('Primer mes del semestre: no se compara con el semestre anterior');
+    });
+
+    it('el reporte de febrero (primer mes del periodo I) muestra seis meses y el mismo aviso', () => {
+      abrirConFiltros(delMes(2026, 2), filtrosDe(2026, 2));
+      expect(columnas().map(c => c.querySelector('.mes-columna')!.textContent!.trim())).toEqual(['feb', 'mar', 'abr', 'may', 'jun', 'jul']);
+      expect(tarjeta().querySelector('.subtitulo-tendencia')!.textContent).toContain('semestre 2026-1 (feb – jul 2026)');
+      expect(columnas()[0].classList).toContain('actual');
+      expect(comparacion()).toContain('Primer mes del semestre');
+    });
+
+    it('el reporte de julio sigue en el periodo I: seis barras, julio resaltado y comparado con junio', () => {
+      abrirConFiltros(delMes(2026, 7), filtrosDe(2026, 7));
+      expect(columnas()).toHaveSize(6);
+      expect(columnas()[5].classList).toContain('actual');
+      expect(comparacion()).toBe('Frente al mes anterior: +1 (+3 %)');
+    });
+
+    it('el reporte de enero muestra el semestre anterior completo, sin mes resaltado, sin comparación y con la nota de enero', () => {
+      abrirConFiltros(delMes(2027, 1), filtrosDe(2027, 1));
+      expect(servicio.getTendencia).toHaveBeenCalledOnceWith({ ...filtrosDe(2027, 1), mes: '2026-12' }, 5);
+      expect(tarjeta().querySelector('.subtitulo-tendencia')!.textContent).toContain('semestre 2026-2 (ago – dic 2026)');
+      expect(columnas()).toHaveSize(5);
+      expect(columnas().some(c => c.classList.contains('actual'))).toBeFalse();
+      expect(tarjeta().querySelector('.comparacion')).toBeNull();
+      expect(tarjeta().textContent).not.toContain('Frente al mes anterior');
+      expect(tarjeta().textContent).toContain('Enero no tiene oferta de cursos; se muestra el semestre 2026-2.');
+    });
+
+    it('los meses que aún no llegan salen como "por venir", sin cifra ni barra; los pasados sin datos salen en 0', () => {
+      componente.mesReal = '2026-10';
+      servicio.getTendencia.and.returnValue(of(serie(5, i => ({ ins: [1, 1], ate: i === 1 ? [0, 0] : [4, 4] }))));
       abrirConFiltros();
-      const botones = qa('article[aria-labelledby=g-tendencia] .selector-meses button') as HTMLButtonElement[];
-      expect(botones.map(b => b.textContent!.trim())).toEqual(['Últimos 6 meses', 'Últimos 12 meses']);
-      expect(botones.map(b => b.getAttribute('aria-pressed'))).toEqual(['true', 'false']);
-      expect(tarjeta().querySelector('.pista-desplazar')).toBeNull();
-      botones[1].click();
-      detectar();
-      botones[1].click();
-      detectar();
-      expect(servicio.getTendencia).toHaveBeenCalledTimes(2);
-      expect(servicio.getTendencia.calls.mostRecent().args[1]).toBe(12);
-      expect(columnas()).toHaveSize(12);
-      expect(tarjeta().querySelector('.pista-desplazar')!.textContent).toContain('Deslice');
-      expect(botones.map(b => b.getAttribute('aria-pressed'))).toEqual(['false', 'true']);
-      expect(tarjeta().textContent).toContain('de los últimos 12 meses');
-      // Con 12 meses el año aparece en la primera barra y al cambiar de año.
-      expect(columnas().map(c => c.querySelector('.anio-columna')!.textContent!.trim()).filter(Boolean)).toEqual(['2025', '2026']);
+      const venir = columnas().filter(c => c.classList.contains('por-venir'));
+      expect(venir.map(c => c.querySelector('.mes-columna')!.textContent!.trim())).toEqual(['nov', 'dic']);
+      venir.forEach(c => {
+        expect(c.querySelector('.casilla-por-venir')!.textContent!.trim()).toBe('por venir');
+        expect(c.querySelector('.total-columna')).toBeNull();
+        expect(c.querySelector('.barra-vertical')).toBeNull();
+      });
+      expect(columnas()[1].querySelector('.total-columna')!.textContent!.trim()).toBe('0');
+      expect(columnas()[1].classList).not.toContain('por-venir');
+      expect(columnas()[2].classList).toContain('actual');
     });
 
     it('mientras carga muestra un aviso y no dibuja barras', () => {
@@ -577,11 +640,11 @@ describe('GraficasMesComponent', () => {
       servicio.getTendencia.and.returnValue(throwError(() => ({ status: 500 })));
       abrirConFiltros();
       expect(q('article[aria-labelledby=g-tendencia] [role=alert]').textContent).toContain('No se pudo cargar la tendencia');
-      servicio.getTendencia.and.returnValue(of(serie(6)));
+      servicio.getTendencia.and.returnValue(of(serie(5)));
       (q('article[aria-labelledby=g-tendencia] [role=alert] button') as HTMLButtonElement).click();
       detectar();
       expect(servicio.getTendencia).toHaveBeenCalledTimes(2);
-      expect(columnas()).toHaveSize(6);
+      expect(columnas()).toHaveSize(5);
       expect(q('article[aria-labelledby=g-tendencia] [role=alert]')).toBeNull();
     });
 
@@ -592,7 +655,7 @@ describe('GraficasMesComponent', () => {
     });
 
     it('con todos los meses en 0 dice que no hay datos con los filtros aplicados', () => {
-      servicio.getTendencia.and.returnValue(of(serie(6, () => ({ ins: [0, 0], ate: [0, 0] }))));
+      servicio.getTendencia.and.returnValue(of(serie(5, () => ({ ins: [0, 0], ate: [0, 0] }))));
       abrirConFiltros();
       expect(tarjeta().textContent).toContain('Sin datos en estos meses con los filtros aplicados');
       expect(columnas()).toHaveSize(0);
@@ -602,7 +665,7 @@ describe('GraficasMesComponent', () => {
     it('la tendencia sigue visible aunque el mes no tenga datos de la medida elegida', () => {
       abrirConFiltros(reporte([]), FILTROS);
       expect(tarjeta()).not.toBeNull();
-      expect(columnas()).toHaveSize(6);
+      expect(columnas()).toHaveSize(5);
     });
 
     it('avisa que la tendencia no aplica el filtro de vínculo cuando el reporte lo tiene', () => {
@@ -611,26 +674,42 @@ describe('GraficasMesComponent', () => {
       abrirConFiltros(reporte());
     });
 
-    it('"Ver como tabla" incluye la tabla de la tendencia: mes, total, hombres y mujeres de la medida elegida', () => {
+    it('explica que cada semestre tiene su propia oferta y que por eso se compara dentro del semestre', () => {
+      abrirConFiltros();
+      expect(tarjeta().textContent).toContain('Cada semestre tiene su propia oferta de cursos, por eso la comparación se hace dentro del semestre.');
+      expect(tarjeta().textContent).not.toContain('Enero no tiene oferta');
+    });
+
+    it('"Ver como tabla" incluye la tabla del semestre: mes, total, hombres y mujeres de la medida elegida', () => {
       abrirConFiltros();
       (qa('.selector-vista .enlace')[0] as HTMLButtonElement).click();
       detectar();
       const tabla = qa('.rejilla-tablas table')[0];
-      expect(tabla.querySelector('caption')!.textContent).toContain('Atenciones de los últimos 6 meses');
+      expect(tabla.querySelector('caption')!.textContent).toContain('Atenciones del semestre 2026-2 (ago – dic 2026)');
       expect(Array.from(tabla.querySelectorAll('thead th')).map(t => t.textContent!.trim())).toEqual(['Mes', 'Total', 'Hombres', 'Mujeres']);
       const filas = Array.from(tabla.querySelectorAll('tbody tr')).map(f => Array.from(f.children).map(c => c.textContent!.trim()));
-      expect(filas).toHaveSize(6);
-      expect(filas[0]).toEqual(['mayo de 2026', '30', '20', '10']);
-      expect(filas[5]).toEqual(['octubre de 2026 (mes actual)', '35', '25', '10']);
-      (qa('.selector-vista .segmentado button')[1] as HTMLButtonElement).click();
+      expect(filas).toHaveSize(5);
+      expect(filas[0]).toEqual(['agosto de 2026', '30', '20', '10']);
+      expect(filas[2]).toEqual(['octubre de 2026 (mes del reporte)', '32', '22', '10']);
+      medidaInscritos();
+      expect(Array.from(qa('.rejilla-tablas table')[0].querySelectorAll('tbody tr')[2].children).map(c => c.textContent!.trim()))
+        .toEqual(['octubre de 2026 (mes del reporte)', '20', '12', '8']);
+    });
+
+    it('la tabla dice "por venir" en los meses que aún no llegan, sin cifras', () => {
+      componente.mesReal = '2026-10';
+      abrirConFiltros();
+      (qa('.selector-vista .enlace')[0] as HTMLButtonElement).click();
       detectar();
-      expect(Array.from(qa('.rejilla-tablas table')[0].querySelectorAll('tbody tr')[5].children).map(c => c.textContent!.trim()))
-        .toEqual(['octubre de 2026 (mes actual)', '23', '15', '8']);
+      const filas = Array.from(qa('.rejilla-tablas table')[0].querySelectorAll('tbody tr')).map(f => Array.from(f.children).map(c => c.textContent!.trim()));
+      expect(filas[2]).toEqual(['octubre de 2026 (mes actual)', '32', '22', '10']);
+      expect(filas[3]).toEqual(['noviembre de 2026', 'por venir']);
+      expect(filas[4]).toEqual(['diciembre de 2026', 'por venir']);
     });
 
     it('la tabla agrega la columna "Sin dato de género" solo si algún mes la trae', () => {
-      const conSinDato = serie(6);
-      conSinDato.meses[5].atenciones = { hombres: 25, mujeres: 10, sinDato: 4, total: 39 };
+      const conSinDato = serie(5);
+      conSinDato.meses[4].atenciones = { hombres: 25, mujeres: 10, sinDato: 4, total: 39 };
       servicio.getTendencia.and.returnValue(of(conSinDato));
       abrirConFiltros();
       (qa('.selector-vista .enlace')[0] as HTMLButtonElement).click();
@@ -642,16 +721,18 @@ describe('GraficasMesComponent', () => {
       abrirConFiltros();
       const imagen = q('article[aria-labelledby=g-tendencia] .columnas[role=img]');
       const etiqueta = imagen.getAttribute('aria-label')!;
-      expect(etiqueta).toContain('mayo de 2026: 30 atenciones, 20 hombres y 10 mujeres');
-      expect(etiqueta).toContain('octubre de 2026 (mes actual): 35 atenciones, 25 hombres y 10 mujeres');
+      expect(etiqueta).toContain('semestre 2026-2');
+      expect(etiqueta).toContain('agosto de 2026: 30 atenciones, 20 hombres y 10 mujeres');
+      expect(etiqueta).toContain('octubre de 2026 (mes del reporte): 32 atenciones, 22 hombres y 10 mujeres');
       const region = q('article[aria-labelledby=g-tendencia] .region-tendencia');
       expect(region.getAttribute('tabindex')).toBe('0');
       expect(getComputedStyle(region).overflowX).toBe('auto');
     });
 
     it('el texto de la tarjeta nunca baja de 12 px y no usa colores de error (naranja)', () => {
+      componente.mesReal = '2026-10';
       abrirConFiltros();
-      const textos = qa('article[aria-labelledby=g-tendencia] .pregunta, .subtitulo-tendencia, .apoyo, .comparacion, .total-columna, .mes-columna, .anio-columna, .marca-actual, .selector-meses button, .leyenda li');
+      const textos = qa('article[aria-labelledby=g-tendencia] .pregunta, .subtitulo-tendencia, .apoyo, .comparacion, .total-columna, .mes-columna, .anio-columna, .marca-actual, .casilla-por-venir, .leyenda li');
       expect(textos.length).toBeGreaterThan(10);
       textos.forEach(t => expect(parseFloat(getComputedStyle(t).fontSize)).toBeGreaterThanOrEqual(12));
       const html = tarjeta().innerHTML;

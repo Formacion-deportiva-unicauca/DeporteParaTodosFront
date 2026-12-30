@@ -8,9 +8,11 @@ import {
   COLOR_GENERO_PANTALLA, DatosCursos, DatosDona, EstadoFrecuencia, SeparadorDona, cursoUnico, estadoFrecuenciaInicial, donaGenero, donaVinculo, frecuenciaAsistencia, fraseDeMedida, tituloDeCursos, topCursos,
 } from 'src/app/shared/graficas-mes.util';
 import {
-  COLORES_TENDENCIA, DatosTendencia, EstadoTendencia, MesesTendencia, OPCIONES_MESES, claveTendencia, datosTendencia, estadoTendenciaInicial, fraseDeTendencia, tituloDeTendencia,
+  COLORES_TENDENCIA, DatosTendencia, EstadoTendencia, NOTA_SEMESTRE, claveTendencia, datosTendencia, estadoTendenciaInicial, filtrosDeTendencia,
+  fraseDeTendencia, notaSinOferta, tituloDeTendencia,
 } from 'src/app/shared/graficas-tendencia.util';
-import { Medida, formatoNumero } from 'src/app/shared/reporte-mensual.util';
+import { PeriodoAcademico, periodoDelReporte } from 'src/app/shared/periodos-academicos';
+import { Medida, formatoNumero, mesActual } from 'src/app/shared/reporte-mensual.util';
 
 let siguienteId = 0;
 
@@ -60,9 +62,13 @@ export class GraficasMesComponent implements OnChanges, OnDestroy {
   @Input() filtros: FiltrosReporte | null = null;
   /** Estado de la tendencia: lo guarda quien usa el componente (se vuelve a crear con cada consulta) para no repetir el mismo pedido. */
   @Input() tendencia: EstadoTendencia = estadoTendenciaInicial();
-  readonly opcionesMeses = OPCIONES_MESES;
+  /** El mes real de hoy ("yyyy-MM"): los meses del semestre posteriores a él salen "por venir". */
+  @Input() mesReal: string = mesActual();
   readonly colores = COLORES_TENDENCIA;
-  datosTend: DatosTendencia = datosTendencia([], 'atenciones');
+  readonly notaSemestre = NOTA_SEMESTRE;
+  /** El semestre del mes del reporte (en enero, el anterior). Se calcula al recibir el reporte. */
+  periodo: PeriodoAcademico | null = null;
+  datosTend: DatosTendencia | null = null;
   private peticionTendencia?: Subscription;
 
   /** Solo con un curso en el reporte: cuántas veces asistió cada inscrito. Se guardan cifras, nunca nombres. */
@@ -98,7 +104,11 @@ export class GraficasMesComponent implements OnChanges, OnDestroy {
   }
 
   get tituloTendencia(): string {
-    return tituloDeTendencia(this.medida, this.tendencia.meses);
+    return this.periodo ? tituloDeTendencia(this.medida, this.periodo) : '';
+  }
+
+  get notaSinOferta(): string {
+    return this.periodo && this.reporte ? notaSinOferta(this.periodo, { anio: this.reporte.anio, mes: this.reporte.mes }) : '';
   }
 
   get fraseTendencia(): string {
@@ -110,27 +120,22 @@ export class GraficasMesComponent implements OnChanges, OnDestroy {
     return (this.reporte?.filtros?.vinculos?.length ?? 0) > 0;
   }
 
-  elegirMeses(meses: MesesTendencia): void {
-    if (meses === this.tendencia.meses) return;
-    this.tendencia.meses = meses;
-    this.pedirTendenciaSiHaceFalta();
-  }
-
-  /** Se pide solo con la sección abierta, y una sola vez por combinación de filtros, mes y cantidad de meses. */
+  /** Se pide solo con la sección abierta, y una sola vez por combinación de filtros y semestre (cambiar de mes dentro del semestre no repite el pedido). */
   private pedirTendenciaSiHaceFalta(): void {
-    if (!this.abierta || !this.filtros) return;
-    if (claveTendencia(this.filtros, this.tendencia.meses) !== this.tendencia.clave) this.cargarTendencia();
+    if (!this.abierta || !this.filtros || !this.periodo) return;
+    if (claveTendencia(this.filtros, this.periodo) !== this.tendencia.clave) this.cargarTendencia();
   }
 
   cargarTendencia(): void {
     const filtros = this.filtros;
-    if (!filtros) return;
+    const periodo = this.periodo;
+    if (!filtros || !periodo) return;
     const t = this.tendencia;
     this.peticionTendencia?.unsubscribe();
-    t.clave = claveTendencia(filtros, t.meses);
+    t.clave = claveTendencia(filtros, periodo);
     t.estado = 'cargando';
     t.filtrosInvalidos = false;
-    this.peticionTendencia = this.servicio.getTendencia(filtros, t.meses).subscribe({
+    this.peticionTendencia = this.servicio.getTendencia(filtrosDeTendencia(filtros, periodo), periodo.meses.length).subscribe({
       next: r => {
         t.serie = Array.isArray(r?.meses) ? r.meses : [];
         t.estado = t.serie.length > 0 ? 'listo' : 'error';
@@ -145,7 +150,11 @@ export class GraficasMesComponent implements OnChanges, OnDestroy {
   }
 
   private recalcularTendencia(): void {
-    this.datosTend = datosTendencia(this.tendencia.serie, this.medida);
+    const r = this.reporte;
+    this.periodo = r ? periodoDelReporte(r.anio, r.mes) : null;
+    this.datosTend = r && this.periodo
+      ? datosTendencia(this.periodo, this.tendencia.serie, this.medida, this.mesReal, { anio: r.anio, mes: r.mes })
+      : null;
   }
 
   get idSeccion(): string {

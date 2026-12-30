@@ -34,7 +34,7 @@
         <button type="button" [attr.aria-pressed]="medida === 'atenciones'" (click)="elegirMedida('atenciones')">Atenciones</button>
         <button type="button" [attr.aria-pressed]="medida === 'inscritos'" (click)="elegirMedida('inscritos')">Inscritos</button>
       </div>
-      <button type="button" class="enlace" *ngIf="hayDatos || datosTend.hayDatos" [attr.aria-pressed]="verTabla" (click)="alternarTabla()">
+      <button type="button" class="enlace" *ngIf="hayDatos || datosTend?.hayDatos" [attr.aria-pressed]="verTabla" (click)="alternarTabla()">
         {{ verTabla ? 'Ver gráficos' : 'Ver como tabla' }}
       </button>
     </div>
@@ -54,48 +54,46 @@
         <h3 id="g-tendencia" class="pregunta">¿Cómo vamos frente a los meses anteriores?</h3>
         <p class="subtitulo-tendencia">{{ tituloTendencia }}</p>
         <p class="apoyo">{{ fraseTendencia }}</p>
-        <div class="selector-meses">
-          <span id="etiqueta-meses" class="etiqueta-vista">Periodo:</span>
-          <div class="segmentado" role="group" aria-labelledby="etiqueta-meses">
-            <button type="button" *ngFor="let n of opcionesMeses" [attr.aria-pressed]="tendencia.meses === n" (click)="elegirMeses(n)">Últimos {{ n }} meses</button>
-          </div>
-        </div>
         <output class="estado" *ngIf="tendencia.estado === 'cargando'" aria-busy="true">Cargando la tendencia…</output>
         <div class="estado estado-error" *ngIf="tendencia.estado === 'error'" role="alert">
           <mat-icon aria-hidden="true" fontSet="material-icons-outlined">error_outline</mat-icon>
           <p>{{ tendencia.filtrosInvalidos ? 'Los filtros elegidos no son válidos para la tendencia. Revise el mes y el curso, o limpie los filtros.' : 'No se pudo cargar la tendencia.' }}</p>
           <button type="button" class="btn-secundario" (click)="cargarTendencia()">Reintentar</button>
         </div>
-        <ng-container *ngIf="tendencia.estado === 'listo'">
+        <ng-container *ngIf="tendencia.estado === 'listo' && datosTend">
           <p class="estado" *ngIf="!datosTend.hayDatos">Sin datos en estos meses con los filtros aplicados</p>
           <ng-container *ngIf="datosTend.hayDatos">
-            <p class="comparacion" [attr.data-tipo]="datosTend.comparacion.tipo">{{ datosTend.comparacion.texto }}</p>
+            <p class="comparacion" *ngIf="datosTend.comparacion" [attr.data-tipo]="datosTend.comparacion.tipo">{{ datosTend.comparacion.texto }}</p>
             <ul class="leyenda leyenda-genero" aria-label="Colores por género">
               <li><span class="muestra" aria-hidden="true" [style.background]="colores.hombres"></span>Hombres</li>
               <li><span class="muestra" aria-hidden="true" [style.background]="colores.mujeres"></span>Mujeres</li>
               <li *ngIf="datosTend.haySinDato"><span class="muestra" aria-hidden="true" [style.background]="colores.sinDato"></span>Sin dato de género</li>
             </ul>
-            <p class="apoyo pista-desplazar" *ngIf="tendencia.meses === 12">Deslice hacia los lados para ver todos los meses.</p>
             <div class="region-tendencia" role="region" tabindex="0" aria-label="Barras por mes; se desplaza en horizontal si no caben">
-              <div class="columnas" role="img" [attr.aria-label]="'Barras de ' + palabraMedida + ' por mes, del más antiguo al más reciente. ' + datosTend.resumen">
-                <div class="columna" *ngFor="let b of datosTend.barras" [class.actual]="b.actual" aria-hidden="true">
+              <div class="columnas" role="img" [attr.aria-label]="'Barras de ' + palabraMedida + ' por mes del semestre ' + periodo?.etiqueta + ', del más antiguo al más reciente. ' + datosTend.resumen">
+                <div class="columna" *ngFor="let b of datosTend.barras" [class.actual]="b.delReporte" [class.por-venir]="b.porVenir" aria-hidden="true">
                   <div class="zona-barra">
-                    <span class="total-columna">{{ numero(b.total) }}</span>
-                    <div class="barra-vertical" [style.--f]="b.fraccion">
-                      <span class="tramo" *ngIf="b.mujeres > 0" [style.flex-grow]="b.mujeres" [style.background]="colores.mujeres"></span>
-                      <span class="tramo" *ngIf="b.sinDato > 0" [style.flex-grow]="b.sinDato" [style.background]="colores.sinDato"></span>
-                      <span class="tramo" *ngIf="b.hombres > 0" [style.flex-grow]="b.hombres" [style.background]="colores.hombres"></span>
-                    </div>
+                    <ng-container *ngIf="!b.porVenir">
+                      <span class="total-columna">{{ numero(b.total) }}</span>
+                      <div class="barra-vertical" [style.--f]="b.fraccion">
+                        <span class="tramo" *ngIf="b.mujeres > 0" [style.flex-grow]="b.mujeres" [style.background]="colores.mujeres"></span>
+                        <span class="tramo" *ngIf="b.sinDato > 0" [style.flex-grow]="b.sinDato" [style.background]="colores.sinDato"></span>
+                        <span class="tramo" *ngIf="b.hombres > 0" [style.flex-grow]="b.hombres" [style.background]="colores.hombres"></span>
+                      </div>
+                    </ng-container>
+                    <span class="casilla-por-venir" *ngIf="b.porVenir">por venir</span>
                   </div>
                   <span class="mes-columna">{{ b.etiqueta }}</span>
                   <span class="anio-columna">{{ b.anioVisible }}</span>
-                  <span class="marca-actual">{{ b.actual ? 'Mes actual' : '' }}</span>
+                  <span class="marca-actual">{{ b.marca }}</span>
                 </div>
               </div>
             </div>
             <p class="apoyo nota" *ngIf="avisoVinculo">La tendencia no aplica el filtro de vínculo: muestra a todos los vínculos.</p>
           </ng-container>
         </ng-container>
+        <p class="apoyo nota" *ngIf="notaSinOferta">{{ notaSinOferta }}</p>
+        <p class="apoyo nota">{{ notaSemestre }}</p>
       </article>
 
       <article class="tarjeta" aria-labelledby="g-genero" *ngIf="hayDatos">
@@ -150,17 +148,22 @@
     </div>
 
     <!-- Lo mismo, como tablas -->
-    <div class="rejilla-tablas" *ngIf="reporte && (hayDatos || datosTend.hayDatos) && verTabla">
-      <div class="contenedor-tabla tabla-ancha" *ngIf="tendencia.estado === 'listo' && datosTend.hayDatos">
+    <div class="rejilla-tablas" *ngIf="reporte && (hayDatos || datosTend?.hayDatos) && verTabla">
+      <div class="contenedor-tabla tabla-ancha" *ngIf="tendencia.estado === 'listo' && datosTend && datosTend.hayDatos">
         <table class="tabla-reporte">
           <caption>{{ tituloTendencia }}</caption>
           <thead><tr><th scope="col">Mes</th><th scope="col" class="num">Total</th><th scope="col" class="num">Hombres</th><th scope="col" class="num">Mujeres</th><th scope="col" class="num" *ngIf="datosTend.haySinDato">Sin dato de género</th></tr></thead>
           <tbody>
             <tr *ngFor="let b of datosTend.barras">
-              <th scope="row">{{ b.nombreLargo }}{{ b.actual ? ' (mes actual)' : '' }}</th><td class="num">{{ numero(b.total) }}</td><td class="num">{{ numero(b.hombres) }}</td><td class="num">{{ numero(b.mujeres) }}</td><td class="num" *ngIf="datosTend.haySinDato">{{ numero(b.sinDato) }}</td>
+              <th scope="row">{{ b.nombreLargo }}{{ b.marca ? ' (' + b.marca.toLowerCase() + ')' : '' }}</th>
+              <ng-container *ngIf="!b.porVenir">
+                <td class="num">{{ numero(b.total) }}</td><td class="num">{{ numero(b.hombres) }}</td><td class="num">{{ numero(b.mujeres) }}</td><td class="num" *ngIf="datosTend.haySinDato">{{ numero(b.sinDato) }}</td>
+              </ng-container>
+              <td class="num" *ngIf="b.porVenir" [attr.colspan]="datosTend.haySinDato ? 4 : 3">por venir</td>
             </tr>
           </tbody>
         </table>
+        <p class="apoyo nota">{{ notaSemestre }}</p>
       </div>
       <div class="contenedor-tabla" *ngIf="hayDatos">
         <table class="tabla-reporte">

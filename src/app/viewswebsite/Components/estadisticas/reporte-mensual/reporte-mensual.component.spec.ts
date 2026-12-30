@@ -605,11 +605,11 @@ describe('ReporteMensualComponent', () => {
       detectar();
       expect(servicio.getTendencia).toHaveBeenCalledTimes(1);
       const [filtros, meses] = servicio.getTendencia.calls.mostRecent().args;
-      expect(filtros.mes).toBe(component.aplicados.mes);
-      expect(filtros.vinculos).toEqual([]);
+            expect(filtros.vinculos).toEqual([]);
       expect(filtros.agruparFuncionarios).toBeFalse();
-      expect(meses).toBe(6);
-      expect(qa('app-graficas-mes article[aria-labelledby=g-tendencia] .columna')).toHaveSize(2);
+      expect(filtros.mes).toBe('2026-12'); // último mes del semestre 2026-2, al que pertenece el reporte de octubre
+      expect(meses).toBe(5);
+      expect(qa('app-graficas-mes article[aria-labelledby=g-tendencia] .columna')).toHaveSize(5);
 
       // La sección se vuelve a dibujar con la nueva consulta, pero la tendencia ya está pedida con esos mismos filtros.
       (qa('app-detalle-por-deporte .segmentado button')[1] as HTMLButtonElement).click();
@@ -618,7 +618,7 @@ describe('ReporteMensualComponent', () => {
       detectar();
       expect(servicio.getMensual).toHaveBeenCalledTimes(2);
       expect(servicio.getTendencia).toHaveBeenCalledTimes(1);
-      expect(qa('app-graficas-mes article[aria-labelledby=g-tendencia] .columna')).toHaveSize(2);
+      expect(qa('app-graficas-mes article[aria-labelledby=g-tendencia] .columna')).toHaveSize(5);
     });
   });
 
@@ -1012,7 +1012,7 @@ describe('ReporteMensualComponent', () => {
       expect(servicio.getMensual).toHaveBeenCalledTimes(1);
       expect(servicio.getTendencia).toHaveBeenCalledTimes(2);
       expect(servicio.getTendencia.calls.mostRecent().args[0].genero).toBe('');
-      expect(servicio.getTendencia.calls.mostRecent().args[1]).toBe(6);
+      expect(servicio.getTendencia.calls.mostRecent().args[1]).toBe(5);
       detectar();
       expect(servicio.getTendencia).toHaveBeenCalledTimes(2);
     });
