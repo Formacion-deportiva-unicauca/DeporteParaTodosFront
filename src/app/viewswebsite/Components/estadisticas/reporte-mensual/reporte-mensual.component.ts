@@ -25,6 +25,7 @@ import { CONFIG_INSTITUCIONAL } from 'src/app/shared/reporte-institucional.confi
 import { AuthService } from 'src/app/services/auth.service';
 import { CONFIG_VENTANA_LISTADO, ListadoInscritosComponent } from './listado-inscritos/listado-inscritos.component';
 import { DetallePorDeporteComponent } from './detalle-por-deporte/detalle-por-deporte.component';
+import { EstadoTendencia, estadoTendenciaInicial } from 'src/app/shared/graficas-tendencia.util';
 import { GraficasMesComponent } from './graficas-mes/graficas-mes.component';
 import { ResumenInstructorComponent } from './resumen-instructor/resumen-instructor.component';
 import { SelectorCursoComponent } from './selector-curso/selector-curso.component';
@@ -64,6 +65,8 @@ export class ReporteMensualComponent implements OnInit, OnDestroy {
   medida: Medida = 'atenciones';
   /** Estado de la sección de gráficas (solo en memoria): vive aquí porque se vuelve a dibujar con cada consulta. */
   graficasAbiertas = false;
+  /** Estado de la tendencia de la sección de gráficas: vive aquí por la misma razón, y así no se repite el pedido al volver a dibujarla. */
+  tendencia: EstadoTendencia = estadoTendenciaInicial();
   graficasComoTabla = false;
   exportando = false;
   /** "Más filtros" (género, facultad y vínculo) empieza cerrado. */

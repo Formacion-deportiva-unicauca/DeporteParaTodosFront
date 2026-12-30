@@ -2,7 +2,7 @@ import { PorInstructorDTO, SubtotalResumenDTO } from '../Models/DTOs/resumen-dep
 import { RESUMEN_FICTICIO } from '../testing/resumen-instructor.fixture';
 import { COLOR_GENERO_PANTALLA, COLOR_VINCULO_PANTALLA } from './graficas-mes.util';
 import {
-  COLOR_ASISTENTES, COLOR_INSCRITOS, COLOR_INSTRUCTOR, COLOR_SIN_INSTRUCTOR, MAXIMO_BARRAS, NOMBRE_SIN_INSTRUCTOR, datosAsistencia, datosInstructores,
+  COLOR_INSTRUCTOR, COLOR_PISTA, COLOR_RELLENO, COLOR_SIN_INSTRUCTOR, MAXIMO_BARRAS, NOMBRE_SIN_INSTRUCTOR, datosAsistencia, datosInstructores,
 } from './graficas-instructor.util';
 
 /** Datos ficticios. */
@@ -16,39 +16,80 @@ const instr = (nombre: string, cursos: number, atenciones: number): PorInstructo
 
 describe('graficas-instructor.util', () => {
   describe('colores', () => {
-    it('son tokens, sin naranja, y los de Inscritos y Asistentes no son de género ni de vínculo', () => {
-      const propios = [COLOR_INSCRITOS, COLOR_ASISTENTES, COLOR_INSTRUCTOR, COLOR_SIN_INSTRUCTOR];
-      const otros = [...Object.values(COLOR_GENERO_PANTALLA), ...Object.values(COLOR_VINCULO_PANTALLA)];
+    it('son tokens, sin naranja, sin el morado ni el cian de antes; el relleno es el primario y la pista un tonal claro', () => {
+      const propios = [COLOR_PISTA, COLOR_RELLENO, COLOR_INSTRUCTOR, COLOR_SIN_INSTRUCTOR];
       expect(propios.every(c => /^var\(--color-[a-z0-9-]+\)$/.test(c))).toBeTrue();
       expect(propios.filter(c => /ed7d31|error|ec6c1f|orange|naranja/i.test(c))).toHaveSize(0);
-      expect([COLOR_INSCRITOS, COLOR_ASISTENTES].filter(c => otros.includes(c))).toHaveSize(0);
-      expect(COLOR_INSCRITOS).not.toBe(COLOR_ASISTENTES);
+      expect([COLOR_PISTA, COLOR_RELLENO].filter(c => /pdi-4|pdi-5/.test(c))).toHaveSize(0);
+      expect(COLOR_RELLENO).toBe('var(--color-primario)');
+      expect(COLOR_PISTA).toBe('var(--color-tonal-95)');
+      expect(COLOR_PISTA).not.toBe(COLOR_RELLENO);
     });
   });
 
   describe('datosAsistencia', () => {
-    it('una barra por deporte con inscritos, asistentes del backend y porcentaje al final', () => {
+    it('una barra por deporte con inscritos, asistentes del backend, porcentaje y texto "A de B"', () => {
       const d = datosAsistencia(RESUMEN_FICTICIO.subtotalesPorDeporte);
       const baloncesto = d.barras.find(b => b.deporte === 'Baloncesto')!;
       expect(baloncesto.inscritos).toBe(5);
       expect(baloncesto.asistentes).toBe(4);
       expect(baloncesto.porcentaje).toBe(80);
-      expect(baloncesto.etiqueta).toBe('Baloncesto: 5 inscritos, 4 asistentes, asistencia del 80 %');
+      expect(baloncesto.textoDetalle).toBe('· 4 de 5');
+      expect(baloncesto.etiqueta).toBe('Baloncesto: 4 de 5 inscritos asistieron, 80 por ciento');
     });
 
-    it('ordena por inscritos de mayor a menor (empates por nombre) y escala todo a la barra más larga', () => {
+    it('orden por defecto: más inscritos de mayor a menor (empates por nombre); la pista se escala al deporte con más inscritos', () => {
       const d = datosAsistencia([sub('Tenis', 4, 2), sub('Ajedrez', 10, 9), sub('Atletismo', 4, 4)]);
       expect(d.barras.map(b => b.deporte)).toEqual(['Ajedrez', 'Atletismo', 'Tenis']);
-      expect(d.barras[0].fraccionInscritos).toBe(1);
-      expect(d.barras[0].fraccionAsistentes).toBeCloseTo(0.9);
-      expect(d.barras[2].fraccionInscritos).toBeCloseTo(0.4);
+      expect(d.barras[0].fraccionPista).toBe(1);
+      expect(d.barras[2].fraccionPista).toBeCloseTo(0.4);
+      expect(d.barras[0].fraccionRelleno).toBeCloseTo(0.9);
+      expect(d.barras[1].fraccionRelleno).toBe(1);
     });
 
-    it('no recalcula los asistentes: usa tal cual los del backend, aunque superen a los inscritos', () => {
+    it('menor asistencia: porcentaje de menor a mayor y, en empate, más inscritos primero (luego nombre)', () => {
+      const d = datosAsistencia([sub('Ajedrez', 10, 9), sub('Tenis', 4, 2), sub('Pesas', 8, 4), sub('Atletismo', 6, 3), sub('Yoga', 6, 3), sub('Boxeo', 5, 0)], 'asistencia');
+      expect(d.barras.map(b => b.deporte)).toEqual(['Boxeo', 'Pesas', 'Atletismo', 'Yoga', 'Tenis', 'Ajedrez']);
+      expect(d.barras.map(b => b.porcentaje)).toEqual([0, 50, 50, 50, 50, 90]);
+    });
+
+    it('menor asistencia ordena por el porcentaje que se ve (redondeado)', () => {
+      const d = datosAsistencia([sub('Uno', 3, 1), sub('Dos', 200, 67)], 'asistencia');
+      expect(d.barras.map(b => b.porcentaje)).toEqual([33, 34]);
+      expect(d.barras.map(b => b.deporte)).toEqual(['Uno', 'Dos']);
+      const igual = datosAsistencia([sub('Uno', 3, 1), sub('Dos', 300, 100)], 'asistencia');
+      expect(igual.barras.map(b => b.deporte)).toEqual(['Dos', 'Uno']);
+    });
+
+    it('cambiar el orden no cambia las cifras ni cuáles deportes se muestran', () => {
+      const lista = Array.from({ length: 12 }, (_, i) => sub(`Deporte ${String(i).padStart(2, '0')}`, 20 - i, i));
+      const a = datosAsistencia(lista, 'inscritos');
+      const b = datosAsistencia(lista, 'asistencia');
+      expect(b.barras.map(x => x.deporte).sort()).toEqual(a.barras.map(x => x.deporte).sort());
+      expect(b.barras[0].deporte).toBe('Deporte 00');
+      expect(b.nota).toBe(a.nota);
+    });
+
+    it('asistentes mayores que inscritos: el relleno se limita al 100 % de la pista y el texto muestra el valor real', () => {
       const d = datosAsistencia([sub('Ajedrez', 3, 5)]);
       expect(d.barras[0].asistentes).toBe(5);
       expect(d.barras[0].porcentaje).toBe(167);
-      expect(d.barras[0].fraccionAsistentes).toBe(1);
+      expect(d.barras[0].fraccionRelleno).toBe(1);
+      expect(d.barras[0].textoDetalle).toBe('· 5 de 3');
+    });
+
+    it('porcentaje redondeado a entero y deporte con 0 asistentes', () => {
+      expect(datosAsistencia([sub('Uno', 3, 1)]).barras[0].porcentaje).toBe(33);
+      expect(datosAsistencia([sub('Uno', 3, 2)]).barras[0].porcentaje).toBe(67);
+      expect(datosAsistencia([sub('Uno', 10, 1)]).barras[0].textoDetalle).toBe('· 1 de 10');
+      const cero = datosAsistencia([sub('Pesas', 7, 0)]).barras[0];
+      expect(cero.porcentaje).toBe(0);
+      expect(cero.fraccionRelleno).toBe(0);
+      expect(cero.etiqueta).toBe('Pesas: 0 de 7 inscritos asistieron, 0 por ciento');
+    });
+
+    it('el aria-label con un solo inscrito va en singular', () => {
+      expect(datosAsistencia([sub('Pesas', 1, 1)]).barras[0].etiqueta).toBe('Pesas: 1 de 1 inscrito asistieron, 100 por ciento');
     });
 
     it('con más de 10 deportes muestra 10 y lo avisa', () => {

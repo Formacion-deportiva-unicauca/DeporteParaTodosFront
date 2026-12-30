@@ -100,7 +100,11 @@ describe('ReporteMensualComponent', () => {
   beforeEach(async () => {
     catalogo = jasmine.createSpyObj('CatalogoService', ['getProgramas']);
     catalogo.getProgramas.and.returnValue(of(['Programa ficticio A', 'Programa ficticio B']));
-    servicio = jasmine.createSpyObj('ReporteMensualService', ['getMensual', 'getOpciones', 'getInscritosCurso', 'getResumenDeporteInstructor']);
+    servicio = jasmine.createSpyObj('ReporteMensualService', ['getMensual', 'getOpciones', 'getInscritosCurso', 'getResumenDeporteInstructor', 'getTendencia']);
+    servicio.getTendencia.and.returnValue(of({ meses: [2, 1].map(k => ({
+      anio: 2026, mes: 11 - k, inscritos: { hombres: 3, mujeres: 2, sinDato: 0, total: 5 }, atenciones: { hombres: 8, mujeres: 6, sinDato: 0, total: 14 },
+      personasDistintasInscritas: 5, personasDistintasAtendidas: 4,
+    })) }));
     servicio.getResumenDeporteInstructor.and.returnValue(of(RESUMEN_FICTICIO));
     servicio.getInscritosCurso.and.returnValue(of(LISTADO_FICTICIO));
     servicio.getOpciones.and.returnValue(of(OPCIONES));
@@ -604,7 +608,31 @@ describe('ReporteMensualComponent', () => {
       (q('app-graficas-mes .cabecera .btn-secundario') as HTMLButtonElement).click(); detectar();   // la sección abierta sigue abierta tras la nueva consulta
       servicio.getMensual.and.returnValue(of(reporte({ ...agrupado, porVinculo: [{ vinculo: 'Estudiante', inscritos: 20, atenciones: 80 }, { vinculo: 'Funcionarios', inscritos: 10, atenciones: 30 }] })));
       q<HTMLInputElement>('app-detalle-por-deporte .agrupar input').click(); detectar();
-      expect(q('app-graficas-mes .tarjeta:nth-child(2)').textContent).toContain('Funcionarios');
+      expect(q('app-graficas-mes article[aria-labelledby=g-vinculo]').textContent).toContain('Funcionarios');
+    });
+
+    it('la tendencia se pide una sola vez al abrir las gráficas, con los filtros aplicados y sin vínculo ni agrupar, y no se repite al agrupar funcionarios', () => {
+      servicio.getMensual.and.returnValue(of(reporte(completo)));
+      crear();
+      expect(servicio.getTendencia).not.toHaveBeenCalled();
+      (q('app-graficas-mes .cabecera .btn-secundario') as HTMLButtonElement).click();
+      detectar();
+      expect(servicio.getTendencia).toHaveBeenCalledTimes(1);
+      const [filtros, meses] = servicio.getTendencia.calls.mostRecent().args;
+      expect(filtros.mes).toBe(component.aplicados.mes);
+      expect(filtros.vinculos).toEqual([]);
+      expect(filtros.agruparFuncionarios).toBeFalse();
+      expect(meses).toBe(6);
+      expect(qa('app-graficas-mes article[aria-labelledby=g-tendencia] .columna')).toHaveSize(2);
+
+      // La sección se vuelve a dibujar con la nueva consulta, pero la tendencia ya está pedida con esos mismos filtros.
+      (qa('app-detalle-por-deporte .segmentado button')[1] as HTMLButtonElement).click();
+      detectar();
+      q<HTMLInputElement>('app-detalle-por-deporte .agrupar input').click();
+      detectar();
+      expect(servicio.getMensual).toHaveBeenCalledTimes(2);
+      expect(servicio.getTendencia).toHaveBeenCalledTimes(1);
+      expect(qa('app-graficas-mes article[aria-labelledby=g-tendencia] .columna')).toHaveSize(2);
     });
   });
 
@@ -734,7 +762,7 @@ describe('ReporteMensualComponent', () => {
     const seccion = q('app-graficas-mes');
     expect(seccion).not.toBeNull();
     expect(q('app-detalle-por-deporte').compareDocumentPosition(seccion) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(q('#titulo-graficas').textContent).toContain('Gráficas del mes');
+    expect(q('#titulo-graficas').textContent).toContain('Gráficas');
     expect(qa('app-graficas-mes .tarjeta').length).toBe(0);
     const boton = q('app-graficas-mes .cabecera .btn-secundario') as HTMLButtonElement;
     expect(boton.textContent).toContain('Ver gráficos');
@@ -743,7 +771,8 @@ describe('ReporteMensualComponent', () => {
     detectar();
     expect(boton.getAttribute('aria-expanded')).toBe('true');
     expect(boton.textContent).toContain('Ocultar gráficos');
-    expect(qa('app-graficas-mes .tarjeta').length).toBe(3);
+    expect(qa('app-graficas-mes .tarjeta').length).toBe(4);
+    expect(qa('app-graficas-mes .tarjeta')[0].getAttribute('aria-labelledby')).toBe('g-tendencia');
     expect(qa('app-graficas-mes .dona')[0].getAttribute('aria-label')).toContain('Hombres: 400');
   });
 

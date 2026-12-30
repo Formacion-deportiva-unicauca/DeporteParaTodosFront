@@ -60,34 +60,84 @@ describe('GraficasInstructorComponent', () => {
     beforeEach(() => { poner(RESUMEN_FICTICIO); abrir(); });
     const tarjeta = (): HTMLElement => q('article[aria-labelledby=gi-asistencia]');
 
-    it('título en forma de pregunta, línea de apoyo y leyenda de Inscritos y Asistentes', () => {
+    it('título en forma de pregunta, línea de apoyo y leyenda de Asistieron e Inscritos', () => {
       expect(q('#gi-asistencia').textContent).toBe('¿Cuántos de los inscritos asisten?');
-      expect(tarjeta().querySelector('.apoyo')!.textContent).toContain('porcentaje de asistencia');
-      expect(Array.from(tarjeta().querySelectorAll('.leyenda li')).map(l => l.textContent!.trim())).toEqual(['Inscritos', 'Asistentes']);
+      expect(tarjeta().querySelector('.apoyo')!.textContent).toContain('la pista son sus inscritos');
+      expect(Array.from(tarjeta().querySelectorAll('.leyenda li')).map(l => l.textContent!.trim())).toEqual(['Asistieron', 'Inscritos']);
     });
 
-    it('una fila por deporte con las cifras y el porcentaje al final', () => {
-      const filas = Array.from(tarjeta().querySelectorAll('.fila-barra'));
+    it('una fila por deporte, tipo medidor: porcentaje en negrita y "A de B" en secundario', () => {
+      const filas = qa('article[aria-labelledby=gi-asistencia] .fila-medidor');
       expect(filas).toHaveSize(5);
       const baloncesto = filas.find(f => f.textContent!.includes('Baloncesto'))!;
-      expect(baloncesto.querySelector('.porcentaje')!.textContent!.trim()).toBe('80 %');
-      expect(Array.from(baloncesto.querySelectorAll('.valor-barra')).map(v => v.textContent!.trim())).toEqual(['5', '4']);
+      expect(baloncesto.querySelector('.texto-medidor strong')!.textContent!.trim()).toBe('80 %');
+      expect(baloncesto.querySelector('.texto-medidor .detalle')!.textContent!.trim()).toBe('· 4 de 5');
+      expect(getComputedStyle(baloncesto.querySelector('.texto-medidor strong')!).fontWeight).toBe('700');
+      expect(baloncesto.querySelector('.pista .relleno')).not.toBeNull();
+      expect(tarjeta().querySelectorAll('.par-barras')).toHaveSize(0);
     });
 
-    it('role="img" con aria-label que lleva las cifras de todos los deportes', () => {
-      const grafica = tarjeta().querySelector('.barras')!;
-      expect(grafica.getAttribute('role')).toBe('img');
-      expect(grafica.getAttribute('aria-label')).toContain('Baloncesto: 5 inscritos, 4 asistentes, asistencia del 80 %');
+    it('pista tonal claro con borde y relleno primario; el relleno nunca pasa de la pista', () => {
+      const f = qa('article[aria-labelledby=gi-asistencia] .fila-medidor')[0];
+      expect((f.querySelector('.pista') as HTMLElement).style.background).toContain('var(--color-tonal-95)');
+      expect((f.querySelector('.relleno') as HTMLElement).style.background).toContain('var(--color-primario)');
+      expect(getComputedStyle(f.querySelector('.pista')!).borderTopWidth).toBe('1px');
+      poner({ ...RESUMEN_FICTICIO, subtotalesPorDeporte: [{ ...RESUMEN_FICTICIO.subtotalesPorDeporte[0], inscritos: { hombres: 3, mujeres: 0, total: 3 }, asistentes: { hombres: 5, mujeres: 0, total: 5 } }] });
+      const fila = qa('article[aria-labelledby=gi-asistencia] .fila-medidor')[0];
+      expect((fila.querySelector('.relleno') as HTMLElement).style.getPropertyValue('--r')).toBe('1');
+      expect(fila.querySelector('.texto-medidor')!.textContent).toContain('167 %');
+      expect(fila.querySelector('.texto-medidor')!.textContent).toContain('5 de 3');
+    });
+
+    it('cada fila es role="img" con aria-label "Deporte: A de B inscritos asistieron, X por ciento"', () => {
+      const baloncesto = qa('article[aria-labelledby=gi-asistencia] .fila-medidor').find(f => f.textContent!.includes('Baloncesto'))!;
+      expect(baloncesto.getAttribute('role')).toBe('img');
+      expect(baloncesto.getAttribute('aria-label')).toBe('Baloncesto: 4 de 5 inscritos asistieron, 80 por ciento');
+    });
+
+    it('selector "Ordenar por": Más inscritos por defecto; Menor asistencia reordena, lo anuncia con aria-live y no usa role="status"', () => {
+      const nombres = (): string[] => qa('article[aria-labelledby=gi-asistencia] .fila-medidor .nombre-barra').map(n => n.textContent!.trim());
+      const botones = qa('article[aria-labelledby=gi-asistencia] .selector-vista button') as HTMLButtonElement[];
+      expect(botones.map(b => b.textContent!.trim())).toEqual(['Más inscritos', 'Menor asistencia']);
+      expect(botones.map(b => b.getAttribute('aria-pressed'))).toEqual(['true', 'false']);
+      const porInscritos = nombres();
+      const aviso = tarjeta().querySelector('[aria-live=polite]')!;
+      expect(aviso.textContent!.trim()).toBe('');
+      botones[1].click();
+      fixture.detectChanges();
+      expect(botones.map(b => b.getAttribute('aria-pressed'))).toEqual(['false', 'true']);
+      expect(aviso.textContent).toContain('ordenados por menor asistencia');
+      const porcentajes = qa('article[aria-labelledby=gi-asistencia] .texto-medidor strong').map(s => parseInt(s.textContent!, 10));
+      expect(porcentajes).toEqual([...porcentajes].sort((a, b) => a - b));
+      expect(nombres().slice().sort()).toEqual(porInscritos.slice().sort());
+      botones[0].click();
+      fixture.detectChanges();
+      expect(nombres()).toEqual(porInscritos);
+      expect(tarjeta().querySelector('[role=status]')).toBeNull();
+    });
+
+    it('cambiar el orden no pide nada: no emite reintentar ni cambia el estado', () => {
+      let pedidos = 0;
+      componente.reintentar.subscribe(() => pedidos++);
+      (qa('article[aria-labelledby=gi-asistencia] .selector-vista button')[1] as HTMLButtonElement).click();
+      fixture.detectChanges();
+      expect(pedidos).toBe(0);
+      expect(componente.estado).toBe('listo');
+    });
+
+    it('el texto de la tarjeta no baja de 12 px', () => {
+      qa('article[aria-labelledby=gi-asistencia] .nombre-barra, article[aria-labelledby=gi-asistencia] .texto-medidor, article[aria-labelledby=gi-asistencia] .selector-vista button, article[aria-labelledby=gi-asistencia] .leyenda li')
+        .forEach(t => expect(parseFloat(getComputedStyle(t).fontSize)).toBeGreaterThanOrEqual(12));
     });
 
     it('aclara que los asistentes son personas distintas por fila instructor-deporte', () => {
       expect(tarjeta().textContent).toContain('personas distintas por cada fila instructor-deporte');
     });
 
-    it('usa colores de tokens, sin los de género ni el naranja', () => {
+    it('usa tokens: primario y tonal claro, sin el morado ni el cian de antes ni el naranja', () => {
       const colores = Array.from(tarjeta().querySelectorAll('.leyenda .muestra')).map(m => (m as HTMLElement).style.background);
-      expect(colores).toEqual(['var(--color-pdi-5)', 'var(--color-pdi-4)']);
-      expect(tarjeta().innerHTML).not.toMatch(/ed7d31|--color-error/i);
+      expect(colores).toEqual(['var(--color-primario)', 'var(--color-tonal-95)']);
+      expect(tarjeta().innerHTML).not.toMatch(/ed7d31|--color-error|pdi-4|pdi-5/i);
     });
 
     it('nota con cuántos deportes sin inscritos quedaron fuera, y nota de top 10', () => {
@@ -96,16 +146,16 @@ describe('GraficasInstructorComponent', () => {
       ] };
       poner(conCero);
       expect(tarjeta().textContent).toContain('1 deporte sin inscritos no se muestra.');
-      expect(tarjeta().querySelectorAll('.fila-barra').length).toBe(5);
+      expect(tarjeta().querySelectorAll('.fila-medidor').length).toBe(5);
       const muchos = { ...RESUMEN_FICTICIO, subtotalesPorDeporte: Array.from({ length: 12 }, (_, i) => ({ ...RESUMEN_FICTICIO.subtotalesPorDeporte[0], deporte: `Deporte ${i}`, inscritos: { hombres: i + 1, mujeres: 0, total: i + 1 } })) };
       poner(muchos);
-      expect(tarjeta().querySelectorAll('.fila-barra').length).toBe(10);
+      expect(tarjeta().querySelectorAll('.fila-medidor').length).toBe(10);
       expect(tarjeta().textContent).toContain('Mostrando los 10 deportes con más inscritos de 12.');
     });
 
     it('un solo deporte dibuja una fila', () => {
       poner(RESUMEN_UNICO);
-      expect(tarjeta().querySelectorAll('.fila-barra').length).toBe(1);
+      expect(tarjeta().querySelectorAll('.fila-medidor').length).toBe(1);
     });
 
     it('sin inscritos en ningún deporte lo dice en lugar de dibujar barras', () => {

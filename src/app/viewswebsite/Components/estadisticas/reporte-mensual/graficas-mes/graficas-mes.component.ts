@@ -2,11 +2,14 @@ import { Component, EventEmitter, Input, OnChanges, OnDestroy, Output } from '@a
 import { CommonModule } from '@angular/common';
 import { MatIconModule } from '@angular/material/icon';
 import { Subscription, map } from 'rxjs';
-import { ReporteMensualDTO } from 'src/app/Models/DTOs/reporte-mensual-dto';
+import { FiltrosReporte, ReporteMensualDTO } from 'src/app/Models/DTOs/reporte-mensual-dto';
 import { ReporteMensualService } from 'src/app/services/reporte-mensual.service';
 import {
   COLOR_GENERO_PANTALLA, DatosCursos, DatosDona, cursoUnico, donaGenero, donaVinculo, frecuenciaAsistencia, fraseDeMedida, tituloDeCursos, topCursos,
 } from 'src/app/shared/graficas-mes.util';
+import {
+  COLORES_TENDENCIA, DatosTendencia, EstadoTendencia, MesesTendencia, OPCIONES_MESES, claveTendencia, datosTendencia, estadoTendenciaInicial, fraseDeTendencia, tituloDeTendencia,
+} from 'src/app/shared/graficas-tendencia.util';
 import { Medida, formatoNumero } from 'src/app/shared/reporte-mensual.util';
 
 let siguienteId = 0;
@@ -26,7 +29,7 @@ interface EstadoFrecuencia {
 }
 
 /**
- * "Gráficas del mes": sección cerrada al entrar. Tres tarjetas (género, vínculo y cursos con más atenciones o inscritos) que cambian
+ * "Gráficas": sección cerrada al entrar. Tarjetas de tendencia por mes, género, vínculo y cursos con más atenciones o inscritos, que cambian
  * a la vez con el selector Atenciones | Inscritos, y su equivalente en tablas. Se dibujan con SVG y CSS: así el total va en el centro
  * de las donas, una barra por curso con grosor fijo, y el texto nunca baja de 12 px. Solo presentación; las cifras vienen del reporte.
  */
@@ -59,6 +62,15 @@ export class GraficasMesComponent implements OnChanges, OnDestroy {
   @Input() verTabla = false;
   @Output() verTablaChange = new EventEmitter<boolean>();
 
+  /** Filtros aplicados del reporte (sin vínculo ni agrupar, que la tendencia no usa): con ellos y el mes se pide la tendencia. */
+  @Input() filtros: FiltrosReporte | null = null;
+  /** Estado de la tendencia: lo guarda quien usa el componente (se vuelve a crear con cada consulta) para no repetir el mismo pedido. */
+  @Input() tendencia: EstadoTendencia = estadoTendenciaInicial();
+  readonly opcionesMeses = OPCIONES_MESES;
+  readonly colores = COLORES_TENDENCIA;
+  datosTend: DatosTendencia = datosTendencia([], 'atenciones');
+  private peticionTendencia?: Subscription;
+
   /** Solo con un curso en el reporte: cuántas veces asistió cada inscrito. Se guardan cifras, nunca nombres. */
   frecuencia: EstadoFrecuencia = { estado: 'inactivo', dona: null, separadores: [] };
   cursoDelReporte: { categoria: string; curso: string } | null = null;
@@ -78,10 +90,68 @@ export class GraficasMesComponent implements OnChanges, OnDestroy {
   ngOnChanges(): void {
     this.recalcular();
     this.pedirFrecuenciaSiHaceFalta();
+    this.pedirTendenciaSiHaceFalta();
   }
 
   ngOnDestroy(): void {
     this.peticionFrecuencia?.unsubscribe();
+    this.peticionTendencia?.unsubscribe();
+    // Un pedido a medias se pierde con el componente: se deja listo para que el siguiente lo repita.
+    if (this.tendencia.estado === 'cargando') {
+      this.tendencia.estado = 'inactivo';
+      this.tendencia.clave = '';
+    }
+  }
+
+  get tituloTendencia(): string {
+    return tituloDeTendencia(this.medida, this.tendencia.meses);
+  }
+
+  get fraseTendencia(): string {
+    return fraseDeTendencia(this.medida);
+  }
+
+  /** Aviso cuando hay un vínculo elegido en el reporte: la tendencia no lo aplica. */
+  get avisoVinculo(): boolean {
+    return (this.reporte?.filtros?.vinculos?.length ?? 0) > 0;
+  }
+
+  elegirMeses(meses: MesesTendencia): void {
+    if (meses === this.tendencia.meses) return;
+    this.tendencia.meses = meses;
+    this.pedirTendenciaSiHaceFalta();
+  }
+
+  /** Se pide solo con la sección abierta, y una sola vez por combinación de filtros, mes y cantidad de meses. */
+  private pedirTendenciaSiHaceFalta(): void {
+    if (!this.abierta || !this.filtros) return;
+    if (claveTendencia(this.filtros, this.tendencia.meses) !== this.tendencia.clave) this.cargarTendencia();
+  }
+
+  cargarTendencia(): void {
+    const filtros = this.filtros;
+    if (!filtros) return;
+    const t = this.tendencia;
+    this.peticionTendencia?.unsubscribe();
+    t.clave = claveTendencia(filtros, t.meses);
+    t.estado = 'cargando';
+    t.filtrosInvalidos = false;
+    this.peticionTendencia = this.servicio.getTendencia(filtros, t.meses).subscribe({
+      next: r => {
+        t.serie = Array.isArray(r?.meses) ? r.meses : [];
+        t.estado = t.serie.length > 0 ? 'listo' : 'error';
+        this.recalcularTendencia();
+      },
+      error: err => {
+        t.serie = [];
+        t.estado = 'error';
+        t.filtrosInvalidos = err?.status === 422;
+      },
+    });
+  }
+
+  private recalcularTendencia(): void {
+    this.datosTend = datosTendencia(this.tendencia.serie, this.medida);
   }
 
   get idSeccion(): string {
@@ -116,6 +186,7 @@ export class GraficasMesComponent implements OnChanges, OnDestroy {
     this.abierta = !this.abierta;
     this.abiertaChange.emit(this.abierta);
     this.pedirFrecuenciaSiHaceFalta();
+    this.pedirTendenciaSiHaceFalta();
   }
 
   elegirMedida(medida: Medida): void {
@@ -183,6 +254,7 @@ export class GraficasMesComponent implements OnChanges, OnDestroy {
   }
 
   private recalcular(): void {
+    this.recalcularTendencia();
     if (!this.reporte) return;
     this.genero = donaGenero(this.reporte, this.medida);
     this.vinculo = donaVinculo(this.reporte.porVinculo ?? [], this.medida, this.agruparFuncionarios);

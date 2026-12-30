@@ -206,8 +206,8 @@
         [agruparFuncionarios]="agruparFuncionarios" (agruparChange)="cambiarAgrupacion($event)"
         (verEstudiantes)="abrirListado($event)"></app-detalle-por-deporte>
 
-      <!-- Gráficas del mes: cerradas al entrar, debajo de las tablas -->
-      <app-graficas-mes [reporte]="reporte" [agruparFuncionarios]="agruparFuncionarios" [medida]="medida" (medidaChange)="cambiarMedida($event)"
+      <!-- Gráficas: cerradas al entrar, debajo de las tablas -->
+      <app-graficas-mes [reporte]="reporte" [filtros]="filtrosResumen" [tendencia]="tendencia" [agruparFuncionarios]="agruparFuncionarios" [medida]="medida" (medidaChange)="cambiarMedida($event)"
         [abierta]="graficasAbiertas" (abiertaChange)="graficasAbiertas = $event" [verTabla]="graficasComoTabla" (verTablaChange)="graficasComoTabla = $event"></app-graficas-mes>
 
       <details class="como-se-calcula">
