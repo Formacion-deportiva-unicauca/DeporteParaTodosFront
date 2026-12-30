@@ -14,6 +14,7 @@ import {
   notaClasesDeOtroInstructor, respuestaValida, resumenVacio,
 } from 'src/app/shared/resumen-instructor.util';
 import { descargarExcelResumen } from 'src/app/shared/resumen-instructor-excel';
+import { GraficasInstructorComponent } from '../graficas-instructor/graficas-instructor.component';
 
 let siguienteId = 0;
 
@@ -30,7 +31,7 @@ function claveDeFiltros(f: FiltrosReporte): string {
 @Component({
   selector: 'app-resumen-instructor',
   standalone: true,
-  imports: [CommonModule, MatIconModule],
+  imports: [CommonModule, MatIconModule, GraficasInstructorComponent],
   templateUrl: './resumen-instructor.component.html',
   styleUrls: ['./resumen-instructor.component.css'],
 })
@@ -65,6 +66,8 @@ export class ResumenInstructorComponent implements OnChanges, OnDestroy {
   /** Posiciones de los instructores desplegados; por defecto todo está contraído (una fila por instructor). */
   abiertos = new Set<number>();
   exportando = false;
+  /** Sección "Gráficas por deporte e instructor": empieza cerrada y solo vive en memoria. */
+  graficasAbiertas = false;
 
   private peticion?: Subscription;
   /** Con qué filtros se cargó (o se está cargando) el resumen que se ve. */

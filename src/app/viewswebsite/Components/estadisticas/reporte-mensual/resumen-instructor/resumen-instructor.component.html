@@ -165,3 +165,5 @@
     <p class="nota">{{ notaCursos }}</p>
   </ng-container>
 </section>
+
+<app-graficas-instructor [datos]="datos" [estado]="estado" [abierta]="graficasAbiertas" (abiertaChange)="graficasAbiertas = $event" (reintentar)="cargar()"></app-graficas-instructor>

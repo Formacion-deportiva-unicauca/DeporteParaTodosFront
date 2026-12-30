@@ -388,4 +388,47 @@ describe('ResumenInstructorComponent', () => {
       expect(texto(q('.vista-tarjetas .tarjeta-instructor .deporte-gris'))).toBe('5 deportes');
     });
   });
+
+  describe('gráficas por deporte e instructor', () => {
+    const boton = (): HTMLButtonElement => q('app-graficas-instructor .cabecera .btn-secundario');
+
+    it('está debajo de la tabla, cerrada al entrar y sin pedir otra vez los datos', () => {
+      crear();
+      const grafica = q('app-graficas-instructor');
+      expect(grafica).not.toBeNull();
+      expect(q('.resumen').compareDocumentPosition(grafica) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(boton().getAttribute('aria-expanded')).toBe('false');
+      expect(qa('app-graficas-instructor .tarjeta')).toHaveSize(0);
+      expect(servicio.getResumenDeporteInstructor).toHaveBeenCalledTimes(1);
+    });
+
+    it('se abre con el botón y usa los datos de la tabla, sin una segunda petición', () => {
+      crear();
+      boton().click();
+      detectar();
+      expect(qa('app-graficas-instructor .tarjeta')).toHaveSize(2);
+      expect(servicio.getResumenDeporteInstructor).toHaveBeenCalledTimes(1);
+    });
+
+    it('con el resumen fallido avisa y su "Reintentar" vuelve a pedir el resumen', () => {
+      servicio.getResumenDeporteInstructor.and.returnValue(throwError(() => new Error('falla')));
+      crear();
+      boton().click();
+      detectar();
+      servicio.getResumenDeporteInstructor.and.returnValue(of(RESUMEN_FICTICIO));
+      q<HTMLButtonElement>('app-graficas-instructor [role=alert] .btn-secundario').click();
+      detectar();
+      expect(servicio.getResumenDeporteInstructor).toHaveBeenCalledTimes(2);
+      expect(qa('app-graficas-instructor .tarjeta')).toHaveSize(2);
+    });
+
+    it('sigue abierta al cambiar a Vínculo en la tabla', () => {
+      crear();
+      boton().click();
+      detectar();
+      component.elegirVista('vinculo');
+      detectar();
+      expect(qa('app-graficas-instructor .tarjeta')).toHaveSize(2);
+    });
+  });
 });

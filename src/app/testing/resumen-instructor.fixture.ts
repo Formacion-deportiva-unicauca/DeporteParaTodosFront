@@ -44,13 +44,16 @@ export const INSTRUCTOR_MUCHOS: PorInstructorDTO = {
   deportes: DEPORTES_MUCHOS.map(d => deporte(d, MUCHOS, 1, c(1, 1), c(2, 2), c(1, 1), v(2, 0, 0, 0, 2, 0, 0, 0))),
 };
 
+/** Subtotal de un deporte: las mismas cifras de su fila, sin instructor (en estos datos cada deporte tiene un solo instructor). */
+const subtotales = (filas: FilaResumenDTO[]) => filas.map(({ instructor: _instructor, ...cifras }) => cifras);
+
 const TOTAL_GENERAL = { cursosOfertados: 6, inscritos: c(10, 7), atenciones: c(20, 14), asistentes: c(7, 6), porVinculo: v(14, 2, 1, 0, 11, 1, 1, 0) };
 
 export const RESUMEN_FICTICIO: ResumenDeporteInstructorDTO = {
   anio: 2026,
   mes: 11,
   filas: [...INSTRUCTOR_VARIOS.deportes, INSTRUCTOR_UNICO.deportes[0], ...SIN_INSTRUCTOR.deportes],
-  subtotalesPorDeporte: [],
+  subtotalesPorDeporte: subtotales([...INSTRUCTOR_VARIOS.deportes, INSTRUCTOR_UNICO.deportes[0], ...SIN_INSTRUCTOR.deportes]),
   totales: TOTAL_GENERAL,
   calidad: { clasesDeOtroInstructor: 3 },
   noDisponible: ['familiares', 'postgrado', 'tipoVinculacionInstructor'],
@@ -68,6 +71,7 @@ export const RESUMEN_MUCHOS: ResumenDeporteInstructorDTO = {
 export const RESUMEN_UNICO: ResumenDeporteInstructorDTO = {
   ...RESUMEN_FICTICIO,
   filas: INSTRUCTOR_UNICO.deportes,
+  subtotalesPorDeporte: subtotales(INSTRUCTOR_UNICO.deportes),
   totales: { ...INSTRUCTOR_UNICO },
   porInstructor: [INSTRUCTOR_UNICO],
   totalGeneralPorInstructor: { ...INSTRUCTOR_UNICO },
@@ -77,6 +81,7 @@ export const RESUMEN_UNICO: ResumenDeporteInstructorDTO = {
 export const RESUMEN_VACIO: ResumenDeporteInstructorDTO = {
   ...RESUMEN_FICTICIO,
   filas: [],
+  subtotalesPorDeporte: [],
   totales: { cursosOfertados: 0, inscritos: c(0, 0), atenciones: c(0, 0), asistentes: c(0, 0), porVinculo: v(0, 0, 0, 0, 0, 0, 0, 0) },
   porInstructor: [],
   totalGeneralPorInstructor: { cursosOfertados: 0, inscritos: c(0, 0), atenciones: c(0, 0), asistentes: c(0, 0), porVinculo: v(0, 0, 0, 0, 0, 0, 0, 0) },
