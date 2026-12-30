@@ -1,4 +1,4 @@
-import { Component, Input, OnChanges, OnDestroy } from '@angular/core';
+import { Component, EventEmitter, Input, OnChanges, OnDestroy, Output } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { MatIconModule } from '@angular/material/icon';
 import { Subscription } from 'rxjs';
@@ -7,7 +7,7 @@ import { NotificacionService } from 'src/app/shared/notificacion/notificacion.se
 import { FiltrosReporte } from 'src/app/Models/DTOs/reporte-mensual-dto';
 import { CifrasResumenDTO, PorInstructorDTO, ResumenDeporteInstructorDTO } from 'src/app/Models/DTOs/resumen-deporte-instructor-dto';
 import { nombreDePersona } from 'src/app/shared/nombre-persona.util';
-import { etiquetaVinculoPlural, fechaDeGeneracion, formatoNumero } from 'src/app/shared/reporte-mensual.util';
+import { ClaveFiltro, etiquetaVinculoPlural, fechaDeGeneracion, filtrosQuitablesQueVacian, formatoNumero } from 'src/app/shared/reporte-mensual.util';
 import {
   ContenidoResumenExcel, NOTA_ASISTENTES, NOTA_CURSOS_OFERTADOS, TEXTO_VACIO_RESUMEN, cantidadDeVinculo, columnasDeVinculo, contenidoResumenExcel, deportesDe, esDesplegable,
   nombreAccesibleInstructor, textoDeportes,
@@ -15,6 +15,7 @@ import {
 } from 'src/app/shared/resumen-instructor.util';
 import { descargarExcelResumen } from 'src/app/shared/resumen-instructor-excel';
 import { GraficasInstructorComponent } from '../graficas-instructor/graficas-instructor.component';
+import { SinResultadosComponent } from '../sin-resultados/sin-resultados.component';
 
 let siguienteId = 0;
 
@@ -31,7 +32,7 @@ function claveDeFiltros(f: FiltrosReporte): string {
 @Component({
   selector: 'app-resumen-instructor',
   standalone: true,
-  imports: [CommonModule, MatIconModule, GraficasInstructorComponent],
+  imports: [CommonModule, MatIconModule, GraficasInstructorComponent, SinResultadosComponent],
   templateUrl: './resumen-instructor.component.html',
   styleUrls: ['./resumen-instructor.component.css'],
 })
@@ -40,9 +41,17 @@ export class ResumenInstructorComponent implements OnChanges, OnDestroy {
   @Input() filtros: FiltrosReporte | null = null;
   /** Solo se pide al backend mientras su pestaña está abierta; y no se repite con los mismos filtros. */
   @Input() activo = true;
+  /** Quitar un filtro o limpiarlos desde el mensaje de "No hay resultados": lo hace quien aplica los filtros. */
+  @Output() quitar = new EventEmitter<ClaveFiltro>();
+  @Output() limpiar = new EventEmitter<void>();
 
   readonly prefijo = `resumen-${++siguienteId}`;
   readonly textoVacio = TEXTO_VACIO_RESUMEN;
+
+  /** Con filtros activos que pueden causar el vacío se ofrece quitarlos; sin ellos, solo el texto. */
+  get hayFiltrosQueQuitar(): boolean {
+    return !!this.filtros && filtrosQuitablesQueVacian(this.filtros).length > 0;
+  }
   readonly numero = formatoNumero;
   readonly etiquetaPlural = etiquetaVinculoPlural;
   readonly nombreDePersona = nombreDePersona;

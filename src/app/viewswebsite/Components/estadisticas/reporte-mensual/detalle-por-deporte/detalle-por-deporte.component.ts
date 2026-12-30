@@ -1,9 +1,11 @@
 import { Component, EventEmitter, Input, OnChanges, Output } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { MatIconModule } from '@angular/material/icon';
-import { CursoSeleccionado, DetalleDeporteDTO, InscritosVinculoDTO, TotalGeneralDTO } from 'src/app/Models/DTOs/reporte-mensual-dto';
+import { CursoSeleccionado, DetalleDeporteDTO, FiltrosReporte, InscritosVinculoDTO, TotalGeneralDTO } from 'src/app/Models/DTOs/reporte-mensual-dto';
 import { NotasDetalle, TEXTO_VACIO_DETALLE, notasDelDetalle, textoCursos } from 'src/app/shared/reporte-detalle.util';
-import { etiquetaVinculoPlural, formatoNumero, nombrePublico } from 'src/app/shared/reporte-mensual.util';
+import { ClaveFiltro, etiquetaVinculoPlural, filtrosQuitablesQueVacian, formatoNumero, nombrePublico } from 'src/app/shared/reporte-mensual.util';
+
+import { SinResultadosComponent } from '../sin-resultados/sin-resultados.component';
 
 let siguienteId = 0;
 
@@ -14,7 +16,7 @@ let siguienteId = 0;
 @Component({
   selector: 'app-detalle-por-deporte',
   standalone: true,
-  imports: [CommonModule, MatIconModule],
+  imports: [CommonModule, MatIconModule, SinResultadosComponent],
   templateUrl: './detalle-por-deporte.component.html',
   styleUrls: ['./detalle-por-deporte.component.css'],
 })
@@ -27,10 +29,18 @@ export class DetallePorDeporteComponent implements OnChanges {
   @Input() vista: 'genero' | 'vinculo' = 'genero';
   @Output() vistaChange = new EventEmitter<'genero' | 'vinculo'>();
   @Input() agruparFuncionarios = false;
+  /** Filtros aplicados: si no hay cursos, el mensaje ofrece quitarlos. */
+  @Input() filtros: FiltrosReporte | null = null;
+  @Output() quitar = new EventEmitter<ClaveFiltro>();
+  @Output() limpiar = new EventEmitter<void>();
   @Output() agruparChange = new EventEmitter<boolean>();
 
   readonly prefijo = `detalle-${++siguienteId}`;
   readonly textoVacio = TEXTO_VACIO_DETALLE;
+
+  get hayFiltrosQueQuitar(): boolean {
+    return !!this.filtros && filtrosQuitablesQueVacian(this.filtros).length > 0;
+  }
   readonly numero = formatoNumero;
   readonly nombrePublico = nombrePublico;
   readonly textoCursos = textoCursos;

@@ -19,78 +19,80 @@
       <div class="filtros-cabecera">
         <h2 id="titulo-filtros" class="titulo-seccion">Filtros</h2>
       </div>
-      <div class="filtros-campos">
-        <div class="campo">
-          <label for="f-mes">Mes</label>
-          <select id="f-mes" class="control" formControlName="mes">
-            <option *ngFor="let m of meses" [value]="m.valor">{{ m.etiqueta }}</option>
-          </select>
-        </div>
-        <div class="campo">
-          <label for="f-categoria">Categoría</label>
-          <select id="f-categoria" class="control" formControlName="modalidad">
-            <option value="">Todas</option>
-            <option *ngFor="let m of opciones?.modalidades" [value]="m">{{ m }}</option>
-          </select>
-        </div>
-        <div class="campo">
-          <label for="f-deporte">Deporte</label>
-          <select id="f-deporte" class="control" formControlName="disciplina">
-            <option value="">Todos</option>
-            <option *ngFor="let d of opciones?.disciplinas" [value]="d">{{ d }}</option>
-          </select>
-        </div>
-        <div class="campo">
-          <label for="f-dirigido">Dirigido a</label>
-          <select id="f-dirigido" class="control" formControlName="publico" aria-describedby="ayuda-dirigido">
-            <option value="">{{ dirigidoA('') }}</option>
-            <option *ngFor="let p of opciones?.publicos" [value]="p">{{ dirigidoA(p) }}</option>
-          </select>
-          <p id="ayuda-dirigido" class="ayuda">Se refiere a para quién se creó el curso, no a quién asistió.</p>
-        </div>
-      </div>
+      <div class="bloques">
+        <fieldset class="bloque" aria-labelledby="rotulo-actividad">
+          <legend id="rotulo-actividad" class="rotulo-bloque">Actividad</legend>
+          <div class="filtros-campos">
+            <div class="campo">
+              <label for="f-mes">Mes</label>
+              <select id="f-mes" class="control" formControlName="mes">
+                <option *ngFor="let m of meses" [value]="m.valor">{{ m.etiqueta }}</option>
+              </select>
+            </div>
+            <div class="campo">
+              <label for="f-categoria">Categoría</label>
+              <select id="f-categoria" class="control" formControlName="modalidad">
+                <option value="">Todas</option>
+                <option *ngFor="let m of opciones?.modalidades" [value]="m">{{ m }}</option>
+              </select>
+            </div>
+            <div class="campo">
+              <label for="f-deporte">Deporte</label>
+              <select id="f-deporte" class="control" formControlName="disciplina">
+                <option value="">Todos</option>
+                <option *ngFor="let d of opciones?.disciplinas" [value]="d">{{ d }}</option>
+              </select>
+            </div>
+            <div class="campo">
+              <app-selector-curso formControlName="curso" [cursos]="cursosOpciones" [deporte]="deporteSeleccionado"></app-selector-curso>
+            </div>
+            <div class="campo">
+              <label for="f-dirigido">Dirigido a</label>
+              <select id="f-dirigido" class="control" formControlName="publico" aria-describedby="ayuda-dirigido">
+                <option value="">{{ dirigidoA('') }}</option>
+                <option *ngFor="let p of opciones?.publicos" [value]="p">{{ dirigidoA(p) }}</option>
+              </select>
+              <p id="ayuda-dirigido" class="ayuda">Se refiere a para quién se creó el curso, no a quién asistió.</p>
+            </div>
+            <output id="aviso-combinacion" class="aviso-campo" *ngIf="hayCombinacionImposible">
+              <mat-icon aria-hidden="true" fontSet="material-icons-outlined">warning_amber</mat-icon>{{ avisoCombinacion }}
+            </output>
+          </div>
+        </fieldset>
 
-      <!-- Más filtros: cerrado por defecto; el contador avisa cuántos tienen valor aunque esté cerrado -->
-      <div class="mas-filtros-barra">
-        <button type="button" class="btn-texto" id="boton-mas-filtros" aria-controls="mas-filtros"
-                [attr.aria-expanded]="masFiltrosAbierto" (click)="alternarMasFiltros()">
-          <mat-icon aria-hidden="true">{{ masFiltrosAbierto ? 'expand_less' : 'expand_more' }}</mat-icon>
-          Más filtros
-          <span class="contador-filtros" *ngIf="masFiltrosActivos">{{ masFiltrosActivos }}<span class="solo-lectores"> {{ masFiltrosActivos === 1 ? 'activo' : 'activos' }}</span></span>
-        </button>
-      </div>
-      <div id="mas-filtros" class="filtros-campos mas-filtros" [hidden]="!masFiltrosAbierto">
-        <div class="campo">
-          <app-selector-curso formControlName="curso" [cursos]="cursosOpciones" [deporte]="deporteSeleccionado"></app-selector-curso>
-        </div>
-        <div class="campo">
-          <label for="f-facultad">Facultad</label>
-          <select id="f-facultad" class="control" formControlName="facultad" [attr.aria-describedby]="facultadSeleccionada ? 'ayuda-facultad' : null">
-            <option value="">Todas</option>
-            <option *ngFor="let f of opciones?.facultades" [value]="f">{{ f }}</option>
-          </select>
-          <output id="ayuda-facultad" class="ayuda" *ngIf="facultadSeleccionada">{{ avisoFacultad }}</output>
-        </div>
-        <div class="campo">
-          <label for="f-programa">Programa (opcional)</label>
-          <select id="f-programa" class="control" formControlName="programa" aria-describedby="ayuda-programa">
-            <option value="">Todos</option>
-            <option *ngFor="let p of programas" [value]="p">{{ p }}</option>
-          </select>
-          <p id="ayuda-programa" class="ayuda">
-            <ng-container *ngIf="!facultadSeleccionada">Elija primero una facultad</ng-container>
-            <ng-container *ngIf="facultadSeleccionada && cargandoProgramas">Cargando programas…</ng-container>
-            <ng-container *ngIf="facultadSeleccionada && errorProgramas">No se pudieron cargar los programas de esta facultad.</ng-container>
-          </p>
-        </div>
-        <div class="campo">
-          <label for="f-genero">Género</label>
-          <select id="f-genero" class="control" formControlName="genero">
-            <option value="">Todos</option>
-            <option value="M">Hombres</option>
-            <option value="F">Mujeres</option>
-          </select>
-        </div>
+        <fieldset class="bloque" aria-labelledby="rotulo-personas">
+          <legend id="rotulo-personas" class="rotulo-bloque">Personas</legend>
+          <div class="filtros-campos">
+            <div class="campo">
+              <label for="f-facultad">Facultad</label>
+              <select id="f-facultad" class="control" formControlName="facultad" aria-describedby="ayuda-facultad">
+                <option value="">Todas</option>
+                <option *ngFor="let f of opciones?.facultades" [value]="f">{{ f }}</option>
+              </select>
+              <p id="ayuda-facultad" class="ayuda">{{ avisoFacultad }}</p>
+            </div>
+            <div class="campo">
+              <label for="f-programa">Programa (opcional)</label>
+              <select id="f-programa" class="control" formControlName="programa" aria-describedby="ayuda-programa">
+                <option value="">Todos</option>
+                <option *ngFor="let p of programas" [value]="p">{{ p }}</option>
+              </select>
+              <p id="ayuda-programa" class="ayuda">
+                <ng-container *ngIf="!facultadSeleccionada">Elija primero una facultad</ng-container>
+                <ng-container *ngIf="facultadSeleccionada && cargandoProgramas">Cargando programas…</ng-container>
+                <ng-container *ngIf="facultadSeleccionada && errorProgramas">No se pudieron cargar los programas de esta facultad.</ng-container>
+              </p>
+            </div>
+            <div class="campo">
+              <label for="f-genero">Género</label>
+              <select id="f-genero" class="control" formControlName="genero">
+                <option value="">Todos</option>
+                <option value="M">Hombres</option>
+                <option value="F">Mujeres</option>
+              </select>
+            </div>
+          </div>
+        </fieldset>
       </div>
 
       <div class="filtros-acciones">
@@ -106,9 +108,19 @@
 
     <!-- Lo aplicado: solo lo que se aparta de los valores por defecto ("Todas", "Cualquier público"), y el botón para limpiarlo -->
     <div class="aplicados" *ngIf="hayQueLimpiar">
-      <ul class="etiquetas" *ngIf="reporte && hayFiltrosAplicados" aria-label="Filtros aplicados">
-        <li *ngFor="let f of filtrosAplicadosTexto"><span class="etiqueta-filtro">{{ f.nombre }}: <strong>{{ f.valor }}</strong></span></li>
-      </ul>
+      <div class="grupo-etiquetas" *ngIf="reporte && hayFiltrosAplicados">
+        <span id="rotulo-aplicados" class="rotulo-aplicados" tabindex="-1">Filtros aplicados:</span>
+        <ul class="etiquetas" aria-labelledby="rotulo-aplicados">
+          <li *ngFor="let f of filtrosAplicadosTexto">
+            <span class="etiqueta-filtro">{{ f.nombre }}: <strong>{{ f.valor }}</strong>
+              <button type="button" class="quitar" *ngIf="f.clave" [disabled]="estado === 'cargando'"
+                      [attr.aria-label]="'Quitar filtro ' + f.nombre + ': ' + f.valor" (click)="quitarFiltro(f.clave)">
+                <mat-icon aria-hidden="true">close</mat-icon>
+              </button>
+            </span>
+          </li>
+        </ul>
+      </div>
       <button type="button" class="btn-secundario btn-limpiar" (click)="limpiar()" [disabled]="estado === 'cargando'">Limpiar filtros</button>
     </div>
 
@@ -139,11 +151,7 @@
     </div>
 
     <!-- Vacío por filtros -->
-    <div *ngIf="estado === 'vacioPorFiltros'" class="vacio" role="status">
-      <mat-icon aria-hidden="true" fontSet="material-icons-outlined">filter_alt_off</mat-icon>
-      <p><strong>Ningún resultado con estos filtros.</strong> Quite alguno para ver más datos.</p>
-      <button type="button" class="btn-secundario" (click)="limpiar()">Limpiar filtros</button>
-    </div>
+    <app-sin-resultados *ngIf="estado === 'vacioPorFiltros'" [filtros]="aplicados" (quitar)="quitarFiltro($event)" (limpiar)="limpiar()"></app-sin-resultados>
 
     <ng-container *ngIf="estado === 'listo' && reporte && reporte.totales as t">
       <!-- Aviso de facultad -->
@@ -153,6 +161,8 @@
       </div>
 
       <ng-container *ngIf="pestana === 'general'">
+
+      <output class="frase-resumen">{{ fraseResumen }}<ng-container *ngIf="lineaFiltros">. Filtros: {{ lineaFiltros }}.</ng-container></output>
 
       <!-- Tarjetas -->
       <dl class="cifras" aria-label="Resumen del mes">
@@ -204,10 +214,11 @@
       <app-detalle-por-deporte [detalle]="reporte.detallePorDeporte" [total]="reporte.totalGeneral"
         [vista]="vistaInscritos" (vistaChange)="cambiarVistaInscritos($event)"
         [agruparFuncionarios]="agruparFuncionarios" (agruparChange)="cambiarAgrupacion($event)"
-        (verEstudiantes)="abrirListado($event)"></app-detalle-por-deporte>
+        (verEstudiantes)="abrirListado($event)"
+        [filtros]="aplicados" (quitar)="quitarFiltro($event)" (limpiar)="limpiar()"></app-detalle-por-deporte>
 
       <!-- Gráficas: cerradas al entrar, debajo de las tablas -->
-      <app-graficas-mes [reporte]="reporte" [filtros]="filtrosResumen" [tendencia]="tendencia" [agruparFuncionarios]="agruparFuncionarios" [medida]="medida" (medidaChange)="cambiarMedida($event)"
+      <app-graficas-mes [reporte]="reporte" [filtros]="filtrosResumen" [tendencia]="tendencia" [frecuencia]="frecuencia" [agruparFuncionarios]="agruparFuncionarios" [medida]="medida" (medidaChange)="cambiarMedida($event)"
         [abierta]="graficasAbiertas" (abiertaChange)="graficasAbiertas = $event" [verTabla]="graficasComoTabla" (verTablaChange)="graficasComoTabla = $event"></app-graficas-mes>
 
       <details class="como-se-calcula">
@@ -219,7 +230,7 @@
 
     <!-- Pestaña "Por deporte e instructor": se crea al abrirla por primera vez y solo pide datos mientras está abierta -->
     <div class="panel-instructores" *ngIf="resumenActivado" [hidden]="pestana !== 'instructores' || estado !== 'listo'">
-      <app-resumen-instructor [filtros]="filtrosResumen" [activo]="pestana === 'instructores'"></app-resumen-instructor>
+      <app-resumen-instructor [filtros]="filtrosResumen" [activo]="pestana === 'instructores'" (quitar)="quitarFiltro($event)" (limpiar)="limpiar()"></app-resumen-instructor>
     </div>
   </div>
 

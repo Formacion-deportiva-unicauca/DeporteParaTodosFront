@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit } from '@angular/core';
+import { Component, ElementRef, OnDestroy, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { NavigationEnd, Router, RouterLink } from '@angular/router';
@@ -13,9 +13,9 @@ import { CatalogoService } from 'src/app/services/catalogo.service';
 import { NotificacionService } from 'src/app/shared/notificacion/notificacion.service';
 import { ConsultaOpciones, CursoOpcionDTO, CursoSeleccionado, FiltrosReporte, OpcionesReporteDTO, ReporteMensualDTO } from 'src/app/Models/DTOs/reporte-mensual-dto';
 import {
-  AVISO_FACULTAD, DEFINICIONES, EstadoVistaReporte, Medida,
-  estadoDelReporte, etiquetaDirigidoA, fechaDeGeneracion, filtrosAvanzadosActivos, filtrosEnTexto, filtrosVacios, formatoNumero,
-  hayFiltros, mesInicial, mesesDisponibles,
+  AVISO_COMBINACION, AVISO_FACULTAD, ClaveFiltro, DEFINICIONES, EstadoVistaReporte, FiltroEnTexto, Medida,
+  combinacionImposible, estadoDelReporte, etiquetaDirigidoA, fechaDeGeneracion, filtrosEnTexto, filtrosVacios, formatoNumero, fraseDeResumen,
+  hayFiltros, lineaDeFiltros, mesInicial, mesesDisponibles, sinFiltro,
 } from 'src/app/shared/reporte-mensual.util';
 import { cursoEnLista } from 'src/app/shared/reporte-detalle.util';
 import { contenidoExportable } from 'src/app/shared/reporte-mensual-exportar.util';
@@ -26,7 +26,9 @@ import { AuthService } from 'src/app/services/auth.service';
 import { CONFIG_VENTANA_LISTADO, ListadoInscritosComponent } from './listado-inscritos/listado-inscritos.component';
 import { DetallePorDeporteComponent } from './detalle-por-deporte/detalle-por-deporte.component';
 import { EstadoTendencia, estadoTendenciaInicial } from 'src/app/shared/graficas-tendencia.util';
+import { EstadoFrecuencia, estadoFrecuenciaInicial } from 'src/app/shared/graficas-mes.util';
 import { GraficasMesComponent } from './graficas-mes/graficas-mes.component';
+import { SinResultadosComponent } from './sin-resultados/sin-resultados.component';
 import { ResumenInstructorComponent } from './resumen-instructor/resumen-instructor.component';
 import { SelectorCursoComponent } from './selector-curso/selector-curso.component';
 
@@ -38,7 +40,7 @@ import { SelectorCursoComponent } from './selector-curso/selector-curso.componen
   selector: 'app-reporte-mensual',
   standalone: true,
   imports: [CommonModule, ReactiveFormsModule, RouterLink, MatIconModule, SidenavComponent, EsqueletoComponent,
-    DetallePorDeporteComponent, GraficasMesComponent, ResumenInstructorComponent, SelectorCursoComponent, MatDialogModule],
+    DetallePorDeporteComponent, GraficasMesComponent, ResumenInstructorComponent, SelectorCursoComponent, SinResultadosComponent, MatDialogModule],
   templateUrl: './reporte-mensual.component.html',
   styleUrls: ['./reporte-mensual.component.css'],
 })
@@ -67,10 +69,10 @@ export class ReporteMensualComponent implements OnInit, OnDestroy {
   graficasAbiertas = false;
   /** Estado de la tendencia de la sección de gráficas: vive aquí por la misma razón, y así no se repite el pedido al volver a dibujarla. */
   tendencia: EstadoTendencia = estadoTendenciaInicial();
+  /** Lo mismo para la frecuencia de asistencia (un solo curso): no se vuelve a pedir si la sección se redibuja con el mismo curso y mes. */
+  frecuencia: EstadoFrecuencia = estadoFrecuenciaInicial();
   graficasComoTabla = false;
   exportando = false;
-  /** "Más filtros" (género, facultad y vínculo) empieza cerrado. */
-  masFiltrosAbierto = false;
   /** Cursos con actividad en el mes, deporte y categoría elegidos en el formulario (alimentan el filtro "Curso"). */
   cursosOpciones: CursoOpcionDTO[] = [];
   /** Programas de la facultad elegida (el filtro "Programa" depende de ella). */
@@ -92,6 +94,7 @@ export class ReporteMensualComponent implements OnInit, OnDestroy {
     private router: Router,
     private dialog: MatDialog,
     private auth: AuthService,
+    private raiz: ElementRef,
   ) {
     this.formulario = fb.group({
       mes: [''], disciplina: [''], modalidad: [''], publico: [''], curso: [null as CursoSeleccionado | null],
@@ -133,7 +136,7 @@ export class ReporteMensualComponent implements OnInit, OnDestroy {
     return hayFiltros(this.aplicados);
   }
 
-  get filtrosAplicadosTexto(): { nombre: string; valor: string }[] {
+  get filtrosAplicadosTexto(): FiltroEnTexto[] {
     return filtrosEnTexto(this.aplicados);
   }
 
@@ -145,9 +148,20 @@ export class ReporteMensualComponent implements OnInit, OnDestroy {
     return this.formulario.value.disciplina ?? '';
   }
 
-  /** Filtros de "Más filtros" con valor en el formulario: se muestran como contador en el botón. */
-  get masFiltrosActivos(): number {
-    return filtrosAvanzadosActivos(this.filtrosDelFormulario());
+  readonly avisoCombinacion = AVISO_COMBINACION;
+
+  /** Facultad o programa elegidos en el formulario junto a un "Dirigido a" solo de funcionarios (aviso junto al campo). */
+  get hayCombinacionImposible(): boolean {
+    return combinacionImposible(this.filtrosDelFormulario());
+  }
+
+  /** "Mostrando N inscritos y M atenciones de <mes>": con los totales del reporte que se ve, sin recalcular. */
+  get fraseResumen(): string {
+    return fraseDeResumen(this.reporte?.totales, this.aplicados.mes);
+  }
+
+  get lineaFiltros(): string {
+    return lineaDeFiltros(this.aplicados);
   }
 
   /** Hay algo que limpiar: filtros aplicados o escritos en el formulario (sin contar el mes). */
@@ -155,9 +169,6 @@ export class ReporteMensualComponent implements OnInit, OnDestroy {
     return this.hayFiltrosAplicados || hayFiltros(this.filtrosDelFormulario());
   }
 
-  alternarMasFiltros(): void {
-    this.masFiltrosAbierto = !this.masFiltrosAbierto;
-  }
 
   cargarOpciones(): void {
     this.estado = 'cargando';
@@ -176,8 +187,32 @@ export class ReporteMensualComponent implements OnInit, OnDestroy {
   aplicar(): void {
     const f = this.filtrosDelFormulario();
     if (!f.mes) return;
+    this.aplicarFiltros(f);
+  }
+
+  /** Aplica unos filtros: todo se vuelve a pedir con ellos (el resumen, las gráficas y la tendencia lo hacen solos, una vez por combinación). */
+  private aplicarFiltros(f: FiltrosReporte): void {
     this.filtrosResumen = { ...f, vinculos: [], agruparFuncionarios: false };
     this.pedir(f);
+  }
+
+  /**
+   * Quita un filtro desde su etiqueta (o desde el mensaje de "No hay resultados") y vuelve a aplicar los filtros YA aplicados sin él,
+   * una sola vez. El formulario refleja el cambio; quitar la facultad limpia también el programa. El mes no se puede quitar.
+   */
+  quitarFiltro(clave: ClaveFiltro): void {
+    if (this.estado === 'cargando') return;
+    const nuevos = sinFiltro(this.aplicados, clave);
+    if (clave === 'agrupar') {
+      this.agruparFuncionarios = false;
+    } else if (clave === 'facultad') {
+      this.formulario.patchValue({ facultad: '' });   // los programas se reinician solos al cambiar la facultad
+    } else {
+      this.formulario.patchValue({ [clave]: clave === 'curso' ? null : '' });
+    }
+    this.aplicarFiltros(nuevos);
+    // La etiqueta quitada desaparece: el foco pasa al rótulo "Filtros aplicados:" para no perderlo.
+    queueMicrotask(() => (this.raiz.nativeElement as HTMLElement).querySelector<HTMLElement>('#rotulo-aplicados, #titulo-filtros')?.focus());
   }
 
   /** Casilla "Agrupar como Funcionarios": repite la consulta con los filtros YA aplicados (no con cambios sin aplicar del formulario). */

@@ -2,7 +2,8 @@ import { FiltrosReporte, ReporteMensualDTO } from '../Models/DTOs/reporte-mensua
 import {
   etiquetaVinculoPlural,
   CUALQUIER_PUBLICO, datosBarrasPorCurso, datosBarrasPorVinculo, datosDonaGenero, estadoDelReporte, etiquetaDirigidoA, etiquetaMes, fechaDeGeneracion,
-  filtrosAvanzadosActivos, filtrosEnTexto, filtrosVacios, formatoNumero, formatoPorcentaje, hayFiltros, mesActual, mesInicial, mesesDisponibles, nombrePublico, resumenGrafica,
+  AVISO_COMBINACION, combinacionImposible, filtrosQuitablesQueVacian, fraseDeResumen, lineaDeFiltros, mesDeAnio, sinFiltro,
+  filtrosEnTexto, filtrosVacios, formatoNumero, formatoPorcentaje, hayFiltros, mesActual, mesInicial, mesesDisponibles, nombrePublico, resumenGrafica,
   valorDeFila,
 } from './reporte-mensual.util';
 import { contenidoExportable } from './reporte-mensual-exportar.util';
@@ -95,10 +96,10 @@ describe('reporte-mensual.util', () => {
       const f: FiltrosReporte = { ...filtrosVacios('2026-10'), disciplina: 'Voleibol', publico: 'FUNCIONARIO',
         genero: 'F', facultad: 'Ingeniería', agruparFuncionarios: true };
       expect(filtrosEnTexto(f)).toEqual([
-        { nombre: 'Mes', valor: 'Octubre de 2026' }, { nombre: 'Deporte', valor: 'Voleibol' },
-        { nombre: 'Dirigido a', valor: 'Solo para funcionarios' },
-        { nombre: 'Agrupado', valor: 'Funcionarios (docentes, administrativos y contratistas)' },
-        { nombre: 'Género', valor: 'Mujeres' }, { nombre: 'Facultad', valor: 'Ingeniería' },
+        { nombre: 'Mes', valor: 'Octubre de 2026' }, { nombre: 'Deporte', valor: 'Voleibol', clave: 'disciplina' },
+        { nombre: 'Dirigido a', valor: 'Solo para funcionarios', clave: 'publico' },
+        { nombre: 'Agrupado', valor: 'Funcionarios (docentes, administrativos y contratistas)', clave: 'agrupar' },
+        { nombre: 'Género', valor: 'Mujeres', clave: 'genero' }, { nombre: 'Facultad', valor: 'Ingeniería', clave: 'facultad' },
       ]);
       expect(filtrosEnTexto(filtrosVacios('2026-10'))).toHaveSize(1);
       expect(filtrosEnTexto(f).map(x => x.nombre)).not.toContain('Vínculo');
@@ -112,20 +113,19 @@ describe('reporte-mensual.util', () => {
       expect(filtrosEnTexto(porDefecto)).toEqual([{ nombre: 'Mes', valor: 'Octubre de 2026' }]);
     });
 
-    it('curso y programa entran en las etiquetas, en los filtros activos y en el contador de "Más filtros"', () => {
+    it('curso y programa entran en las etiquetas y en los filtros activos', () => {
       const f: FiltrosReporte = { ...filtrosVacios('2026-10'), curso: { categoria: 'Recreativo', curso: 'Ajedrez funcionarios' }, facultad: 'Ingeniería', programa: 'Programa ficticio' };
       expect(filtrosEnTexto(f)).toEqual([
-        { nombre: 'Mes', valor: 'Octubre de 2026' }, { nombre: 'Curso', valor: 'Ajedrez funcionarios (Recreativo)' },
-        { nombre: 'Facultad', valor: 'Ingeniería' }, { nombre: 'Programa', valor: 'Programa ficticio' }]);
+        { nombre: 'Mes', valor: 'Octubre de 2026' }, { nombre: 'Curso', valor: 'Ajedrez funcionarios (Recreativo)', clave: 'curso' },
+        { nombre: 'Facultad', valor: 'Ingeniería', clave: 'facultad' }, { nombre: 'Programa', valor: 'Programa ficticio', clave: 'programa' }]);
       expect(hayFiltros(f)).toBeTrue();
-      expect(filtrosAvanzadosActivos(f)).toBe(3);
       expect(hayFiltros({ ...filtrosVacios('2026-10'), curso: { categoria: 'A', curso: 'B' } })).toBeTrue();
     });
 
     it('la categoría y el deporte llevan sus nombres nuevos', () => {
       const f = { ...filtrosVacios('2026-12'), disciplina: 'Baloncesto', modalidad: 'Recreativo' };
       expect(filtrosEnTexto(f)).toEqual([
-        { nombre: 'Mes', valor: 'Diciembre de 2026' }, { nombre: 'Deporte', valor: 'Baloncesto' }, { nombre: 'Categoría', valor: 'Recreativo' }]);
+        { nombre: 'Mes', valor: 'Diciembre de 2026' }, { nombre: 'Deporte', valor: 'Baloncesto', clave: 'disciplina' }, { nombre: 'Categoría', valor: 'Recreativo', clave: 'modalidad' }]);
     });
 
     it('"Dirigido a": cada valor tiene su texto y el vacío es "Cualquier público"', () => {
@@ -136,12 +136,52 @@ describe('reporte-mensual.util', () => {
       expect(etiquetaDirigidoA(null)).toBe('Cualquier público');
     });
 
-    it('cuenta los filtros de "Más filtros": curso, género, facultad y programa (ya no vínculo ni agrupar)', () => {
+    describe('quitar filtros y mensajes', () => {
       const base = filtrosVacios('2026-10');
-      expect(filtrosAvanzadosActivos(base)).toBe(0);
-      expect(filtrosAvanzadosActivos({ ...base, disciplina: 'Voleibol', modalidad: 'Semillero', publico: 'MIXTO' })).toBe(0);
-      expect(filtrosAvanzadosActivos({ ...base, genero: 'F', facultad: 'Ingeniería', programa: 'Programa ficticio A' })).toBe(3);
-      expect(filtrosAvanzadosActivos({ ...base, agruparFuncionarios: true })).toBe(0);
+      const todos: FiltrosReporte = { ...base, disciplina: 'Voleibol', modalidad: 'Semillero', publico: 'MIXTO', genero: 'F', facultad: 'Ingeniería',
+        programa: 'Programa ficticio A', curso: { categoria: 'Semillero', curso: 'Voleibol mixto' } };
+
+      it('el mes no tiene clave: no se puede quitar', () => {
+        expect(filtrosEnTexto(base)[0].clave).toBeUndefined();
+      });
+
+      it('sinFiltro quita solo ese filtro; quitar la facultad quita también el programa', () => {
+        expect(sinFiltro(todos, 'genero')).toEqual({ ...todos, genero: '' });
+        expect(sinFiltro(todos, 'curso')).toEqual({ ...todos, curso: null });
+        expect(sinFiltro(todos, 'publico').publico).toBe('');
+        expect(sinFiltro(todos, 'facultad')).toEqual({ ...todos, facultad: '', programa: '' });
+        expect(sinFiltro(todos, 'programa')).toEqual({ ...todos, programa: '' });
+        expect(sinFiltro({ ...base, agruparFuncionarios: true }, 'agrupar').agruparFuncionarios).toBeFalse();
+        expect(sinFiltro(todos, 'disciplina').mes).toBe('2026-10');
+      });
+
+      it('los botones del vacío: solo filtros que pueden causarlo, en orden, sin mes ni agrupar', () => {
+        expect(filtrosQuitablesQueVacian(todos).map(f => f.nombre)).toEqual(['Curso', 'Facultad', 'Programa', 'Género', 'Dirigido a', 'Deporte', 'Categoría']);
+        expect(filtrosQuitablesQueVacian({ ...base, agruparFuncionarios: true })).toEqual([]);
+        expect(filtrosQuitablesQueVacian(base)).toEqual([]);
+      });
+
+      it('la línea de filtros nombra los activos y no el mes', () => {
+        expect(lineaDeFiltros({ ...base, genero: 'F', facultad: 'Ingeniería' })).toBe('Género: Mujeres · Facultad: Ingeniería');
+        expect(lineaDeFiltros(base)).toBe('');
+      });
+
+      it('combinación imposible: facultad o programa con "Dirigido a" solo de funcionarios', () => {
+        expect(combinacionImposible({ publico: 'FUNCIONARIO', facultad: 'Ingeniería', programa: '' })).toBeTrue();
+        expect(combinacionImposible({ publico: 'FUNCIONARIO', facultad: '', programa: 'Programa ficticio A' })).toBeTrue();
+        expect(combinacionImposible({ publico: 'FUNCIONARIO', facultad: '', programa: '' })).toBeFalse();
+        expect(combinacionImposible({ publico: 'ESTUDIANTE', facultad: 'Ingeniería', programa: '' })).toBeFalse();
+        expect(combinacionImposible({ publico: 'MIXTO', facultad: 'Ingeniería', programa: '' })).toBeFalse();
+        expect(combinacionImposible({ publico: '', facultad: 'Ingeniería', programa: '' })).toBeFalse();
+        expect(AVISO_COMBINACION).toContain('administrativos y contratistas');
+      });
+
+      it('la frase de resumen usa los totales que recibe y escribe el mes en letras', () => {
+        expect(mesDeAnio('2026-10')).toBe('octubre de 2026');
+        expect(fraseDeResumen({ inscritosTotal: 1234, atencionesTotal: 5678 }, '2026-10')).toBe('Mostrando 1.234 inscritos y 5.678 atenciones de octubre de 2026');
+        expect(fraseDeResumen({ inscritosTotal: 1, atencionesTotal: 1 }, '2026-03')).toBe('Mostrando 1 inscrito y 1 atención de marzo de 2026');
+        expect(fraseDeResumen(null, '2026-03')).toBe('Mostrando 0 inscritos y 0 atenciones de marzo de 2026');
+      });
     });
 
     it('el estado vacío distingue "sin datos del mes" de "sin resultado por filtros" como antes', () => {

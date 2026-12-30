@@ -35,6 +35,21 @@ export function colorDeVinculoPantalla(nombre: string): string {
 
 export const MAXIMO_CURSOS = 10;
 
+export interface SeparadorDona { x1: number; y1: number; x2: number; y2: number }
+
+/** Frecuencia de asistencia de un curso: el estado lo guarda quien usa la gráfica para no repetir el pedido si la sección se vuelve a crear. */
+export interface EstadoFrecuencia {
+  /** Curso, mes y año del último pedido (vacío = ninguno en curso ni resuelto). */
+  clave: string;
+  estado: 'inactivo' | 'cargando' | 'listo' | 'error' | 'vacio';
+  dona: DatosDona | null;
+  separadores: SeparadorDona[];
+}
+
+export function estadoFrecuenciaInicial(): EstadoFrecuencia {
+  return { clave: '', estado: 'inactivo', dona: null, separadores: [] };
+}
+
 /** Frase bajo el selector: qué significa la opción elegida. */
 export function fraseDeMedida(medida: Medida): string {
   return medida === 'atenciones'
