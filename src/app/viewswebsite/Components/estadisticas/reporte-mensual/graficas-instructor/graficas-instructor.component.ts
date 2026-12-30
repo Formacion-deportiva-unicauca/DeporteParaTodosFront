@@ -3,7 +3,7 @@ import { CommonModule } from '@angular/common';
 import { MatIconModule } from '@angular/material/icon';
 import { ResumenDeporteInstructorDTO } from 'src/app/Models/DTOs/resumen-deporte-instructor-dto';
 import {
-  COLOR_ASISTENTES, COLOR_INSCRITOS, COLOR_INSTRUCTOR, COLOR_SIN_INSTRUCTOR, DatosAsistencia, DatosInstructores, NOTA_ASISTENTES_GRAFICA,
+  COLOR_INSTRUCTOR, COLOR_PISTA, COLOR_RELLENO, COLOR_SIN_INSTRUCTOR, DatosAsistencia, DatosInstructores, NOTA_ASISTENTES_GRAFICA, OrdenAsistencia, TEXTO_ORDEN,
   datosAsistencia, datosInstructores,
 } from 'src/app/shared/graficas-instructor.util';
 import { formatoNumero } from 'src/app/shared/reporte-mensual.util';
@@ -35,8 +35,12 @@ export class GraficasInstructorComponent implements OnChanges {
 
   readonly prefijo = `graficas-instructor-${++siguienteId}`;
   readonly numero = formatoNumero;
-  readonly colorInscritos = COLOR_INSCRITOS;
-  readonly colorAsistentes = COLOR_ASISTENTES;
+  readonly colorPista = COLOR_PISTA;
+  readonly colorRelleno = COLOR_RELLENO;
+  /** Orden de la tarjeta de asistencia: solo en memoria; cambiarlo no pide nada, solo reordena lo que ya está cargado. */
+  orden: OrdenAsistencia = 'inscritos';
+  /** Aviso para lectores de pantalla (aria-live) tras cambiar el orden; vacío hasta el primer cambio. */
+  avisoOrden = '';
   readonly colorInstructor = COLOR_INSTRUCTOR;
   readonly colorSinInstructor = COLOR_SIN_INSTRUCTOR;
   readonly notaAsistentes = NOTA_ASISTENTES_GRAFICA;
@@ -46,7 +50,7 @@ export class GraficasInstructorComponent implements OnChanges {
 
   ngOnChanges(): void {
     if (!this.datos) return;
-    this.asistencia = datosAsistencia(this.datos.subtotalesPorDeporte);
+    this.asistencia = datosAsistencia(this.datos.subtotalesPorDeporte, this.orden);
     this.instructores = datosInstructores(this.datos.porInstructor);
   }
 
@@ -59,8 +63,11 @@ export class GraficasInstructorComponent implements OnChanges {
     this.abiertaChange.emit(this.abierta);
   }
 
-  etiquetaAsistencia(): string {
-    return `Barras de inscritos y asistentes por deporte, con el porcentaje de asistencia. ${this.asistencia.resumen}`;
+  elegirOrden(orden: OrdenAsistencia): void {
+    if (orden === this.orden) return;
+    this.orden = orden;
+    this.avisoOrden = `Deportes ordenados por ${TEXTO_ORDEN[orden]}.`;
+    this.ngOnChanges();
   }
 
   etiquetaInstructores(): string {

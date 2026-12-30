@@ -36,12 +36,32 @@
 .texto-barra { flex: 0 1 auto; min-width: 0; font-size: var(--texto-cuerpo-3); color: var(--color-neutro-texto); }
 .porcentaje { font-size: var(--texto-cuerpo-3); font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; color: var(--color-primario); }
 
+/* Medidor de asistencia: pista = inscritos, relleno = asistentes */
+.selector-vista { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; margin-bottom: 0.5rem; }
+.etiqueta-vista { font-family: var(--fuente-titulos); font-size: var(--texto-subtitulo-3); font-weight: 600; color: var(--color-primario); }
+.segmentado { display: inline-flex; border: 1px solid var(--color-primario); border-radius: var(--radio-total); overflow: hidden; }
+.segmentado button { min-height: 44px; padding: 0 1.1rem; border: 0; background: #fff; font-family: var(--fuente-titulos); font-size: var(--texto-subtitulo-3); font-weight: 600; color: var(--color-primario); cursor: pointer; }
+.segmentado button + button { border-left: 1px solid var(--color-primario); }
+.segmentado button[aria-pressed="true"] { background: var(--color-primario); color: var(--color-sobre-primario); }
+.segmentado button:focus-visible { outline: 3px solid var(--color-terciario); outline-offset: -3px; }
+.solo-lectores { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+.muestra-pista { border: 1px solid var(--color-linea-bloque); }
+.fila-medidor { display: grid; grid-template-columns: minmax(0, 12rem) minmax(0, 1fr); align-items: center; gap: 0.75rem; }
+.zona-medidor { display: flex; align-items: center; gap: 0.75rem; min-width: 0; }
+.pista { flex: 0 0 auto; width: calc((100% - 12rem) * var(--f, 0)); min-width: 4px; height: 22px; overflow: hidden; border: 1px solid var(--color-linea-bloque); border-radius: 4px; }
+.relleno { width: calc(100% * var(--r, 0)); height: 100%; }
+.texto-medidor { flex: 0 0 auto; font-size: var(--texto-cuerpo-3); color: var(--color-primario); white-space: nowrap; }
+.texto-medidor strong { font-weight: 700; }
+.texto-medidor .detalle { margin-left: 0.25rem; font-weight: 400; color: var(--color-neutro-texto); }
+
 /* Celular: el nombre va encima de las barras y el porcentaje al lado */
 @media (max-width: 767.98px) {
   .graficas { padding: 0.75rem; }
   .tarjeta { padding: 0.75rem; }
   .fila-barra { grid-template-columns: minmax(0, 1fr) 3.5rem; row-gap: 0.25rem; }
-  .fila-instructor { grid-template-columns: minmax(0, 1fr); }
+  .fila-instructor, .fila-medidor { grid-template-columns: minmax(0, 1fr); gap: 0.25rem; }
+  .zona-medidor { flex-direction: column; align-items: flex-start; gap: 0.25rem; }
+  .pista { width: calc(100% * var(--f, 0)); }
   .nombre-barra { grid-column: 1 / -1; }
   .fila-instructor .pista-barra { flex-direction: column; align-items: flex-start; gap: 0.25rem; }
   .fila-instructor .barra { width: calc(100% * var(--f, 0)); }

@@ -7,9 +7,9 @@ import { formatoNumero } from './reporte-mensual.util';
  * cifras que ya trae el resumen; los asistentes nunca se recalculan. Los colores son tokens; el naranja es del error y no se usa.
  */
 
-/** Inscritos y Asistentes: colores propios de esta tarjeta, distintos de los de género (primario, secundario claro) y de vínculo. */
-export const COLOR_INSCRITOS = 'var(--color-pdi-5)';
-export const COLOR_ASISTENTES = 'var(--color-pdi-4)';
+/** Medidor de asistencia: la pista (inscritos) en tonal claro y el relleno (asistentes) en el primario. */
+export const COLOR_PISTA = 'var(--color-tonal-95)';
+export const COLOR_RELLENO = 'var(--color-primario)';
 /** Barras de instructores y la de "Sin instructor" (gris). */
 export const COLOR_INSTRUCTOR = 'var(--color-pdi-5)';
 export const COLOR_SIN_INSTRUCTOR = 'var(--color-deshabilitado-texto)';
@@ -23,15 +23,20 @@ const plural = (n: number, uno: string, varios: string): string => `${formatoNum
 
 // ───────────────────────── ¿Cuántos de los inscritos asisten? ─────────────────────────
 
+export type OrdenAsistencia = 'inscritos' | 'asistencia';
+
 export interface BarraAsistencia {
   deporte: string;
   inscritos: number;
   asistentes: number;
-  /** Asistentes entre inscritos, entero ("80"). */
+  /** Asistentes entre inscritos, entero ("80"); puede pasar de 100 con los datos reales. */
   porcentaje: number;
-  /** Largo de cada barra respecto a la más larga de la gráfica (0 a 1). */
-  fraccionInscritos: number;
-  fraccionAsistentes: number;
+  /** Largo de la pista respecto a la del deporte con más inscritos (0 a 1). */
+  fraccionPista: number;
+  /** Relleno como fracción de la pista (asistentes / inscritos), limitado a 1. */
+  fraccionRelleno: number;
+  /** Texto bajo o a la derecha de la barra: el porcentaje va en negrita y el detalle en secundario. */
+  textoDetalle: string;
   etiqueta: string;
 }
 
@@ -44,22 +49,31 @@ export interface DatosAsistencia {
   resumen: string;
 }
 
-/** Top 10 de deportes por inscritos (empates por nombre) con los asistentes del backend; los deportes sin inscritos quedan fuera. */
-export function datosAsistencia(subtotales: SubtotalResumenDTO[] | null | undefined, maximo = MAXIMO_BARRAS): DatosAsistencia {
+export const TEXTO_ORDEN: Record<OrdenAsistencia, string> = { inscritos: 'más inscritos', asistencia: 'menor asistencia' };
+
+/**
+ * Top 10 de deportes por inscritos (empates por nombre) con los asistentes del backend; los deportes sin inscritos quedan fuera.
+ * Los 10 se eligen siempre por inscritos; "menor asistencia" solo reordena esos 10 (porcentaje de menor a mayor, empate por más inscritos).
+ */
+export function datosAsistencia(subtotales: SubtotalResumenDTO[] | null | undefined, orden: OrdenAsistencia = 'inscritos', maximo = MAXIMO_BARRAS): DatosAsistencia {
   const lista = subtotales ?? [];
   const con = lista.filter(s => s.inscritos.total > 0)
     .sort((a, b) => b.inscritos.total - a.inscritos.total || a.deporte.localeCompare(b.deporte, 'es'));
   const sin = lista.length - con.length;
   const visibles = con.slice(0, maximo);
-  const tope = Math.max(0, ...visibles.flatMap(s => [s.inscritos.total, s.asistentes.total]));
+  const tope = Math.max(0, ...visibles.map(s => s.inscritos.total));
   const barras: BarraAsistencia[] = visibles.map(s => {
-    const porcentaje = Math.round((s.asistentes.total / s.inscritos.total) * 100);
+    const { total: inscritos } = s.inscritos;
+    const { total: asistentes } = s.asistentes;
+    const porcentaje = Math.round((asistentes / inscritos) * 100);
     return {
-      deporte: s.deporte, inscritos: s.inscritos.total, asistentes: s.asistentes.total, porcentaje,
-      fraccionInscritos: tope > 0 ? s.inscritos.total / tope : 0, fraccionAsistentes: tope > 0 ? s.asistentes.total / tope : 0,
-      etiqueta: `${s.deporte}: ${plural(s.inscritos.total, 'inscrito', 'inscritos')}, ${plural(s.asistentes.total, 'asistente', 'asistentes')}, asistencia del ${porcentaje} %`,
+      deporte: s.deporte, inscritos, asistentes, porcentaje,
+      fraccionPista: tope > 0 ? inscritos / tope : 0, fraccionRelleno: Math.min(1, asistentes / inscritos),
+      textoDetalle: `· ${formatoNumero(asistentes)} de ${formatoNumero(inscritos)}`,
+      etiqueta: `${s.deporte}: ${formatoNumero(asistentes)} de ${plural(inscritos, 'inscrito', 'inscritos')} asistieron, ${porcentaje} por ciento`,
     };
   });
+  if (orden === 'asistencia') barras.sort((a, b) => a.porcentaje - b.porcentaje || b.inscritos - a.inscritos || a.deporte.localeCompare(b.deporte, 'es'));
   return {
     barras,
     nota: con.length > maximo ? `Mostrando los ${maximo} deportes con más inscritos de ${formatoNumero(con.length)}.` : '',

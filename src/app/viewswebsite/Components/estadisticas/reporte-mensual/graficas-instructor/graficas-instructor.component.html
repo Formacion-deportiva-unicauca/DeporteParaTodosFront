@@ -20,27 +20,30 @@
       <!-- ¿Cuántos de los inscritos asisten? -->
       <article class="tarjeta" aria-labelledby="gi-asistencia">
         <h3 id="gi-asistencia" class="pregunta">¿Cuántos de los inscritos asisten?</h3>
-        <p class="apoyo">Inscritos y asistentes de cada deporte, con el porcentaje de asistencia al final.</p>
+        <p class="apoyo">Cada barra es un deporte: la pista son sus inscritos y el relleno, los que asistieron.</p>
         <p class="estado" *ngIf="!asistencia.barras.length">Ningún deporte tiene inscritos con estos filtros.</p>
         <ng-container *ngIf="asistencia.barras.length">
+          <div class="selector-vista">
+            <span id="etiqueta-orden" class="etiqueta-vista">Ordenar por:</span>
+            <div class="segmentado" role="group" aria-labelledby="etiqueta-orden">
+              <button type="button" [attr.aria-pressed]="orden === 'inscritos'" (click)="elegirOrden('inscritos')">Más inscritos</button>
+              <button type="button" [attr.aria-pressed]="orden === 'asistencia'" (click)="elegirOrden('asistencia')">Menor asistencia</button>
+            </div>
+          </div>
+          <p class="solo-lectores" aria-live="polite">{{ avisoOrden }}</p>
           <ul class="leyenda leyenda-fila" aria-label="Colores de las barras">
-            <li><span class="muestra" aria-hidden="true" [style.background]="colorInscritos"></span>Inscritos</li>
-            <li><span class="muestra" aria-hidden="true" [style.background]="colorAsistentes"></span>Asistentes</li>
+            <li><span class="muestra" aria-hidden="true" [style.background]="colorRelleno"></span>Asistieron</li>
+            <li><span class="muestra muestra-pista" aria-hidden="true" [style.background]="colorPista"></span>Inscritos</li>
           </ul>
-          <div class="barras" role="img" [attr.aria-label]="etiquetaAsistencia()">
-            <div class="fila-barra" *ngFor="let b of asistencia.barras" aria-hidden="true">
-              <span class="nombre-barra" [attr.title]="b.deporte">{{ b.deporte }}</span>
-              <div class="par-barras">
-                <div class="pista-barra">
-                  <div class="barra" [style.--f]="b.fraccionInscritos" [style.background]="colorInscritos"></div>
-                  <span class="valor-barra">{{ numero(b.inscritos) }}</span>
+          <div class="barras">
+            <div class="fila-medidor" *ngFor="let b of asistencia.barras" role="img" [attr.aria-label]="b.etiqueta">
+              <span class="nombre-barra" [attr.title]="b.deporte" aria-hidden="true">{{ b.deporte }}</span>
+              <div class="zona-medidor" aria-hidden="true">
+                <div class="pista" [style.--f]="b.fraccionPista" [style.background]="colorPista">
+                  <div class="relleno" [style.--r]="b.fraccionRelleno" [style.background]="colorRelleno"></div>
                 </div>
-                <div class="pista-barra">
-                  <div class="barra" [style.--f]="b.fraccionAsistentes" [style.background]="colorAsistentes"></div>
-                  <span class="valor-barra">{{ numero(b.asistentes) }}</span>
-                </div>
+                <span class="texto-medidor"><strong>{{ b.porcentaje }} %</strong> <span class="detalle">{{ b.textoDetalle }}</span></span>
               </div>
-              <span class="porcentaje">{{ b.porcentaje }} %</span>
             </div>
           </div>
         </ng-container>
