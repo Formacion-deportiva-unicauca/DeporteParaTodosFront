@@ -1,8 +1,12 @@
-import { Component, EventEmitter, Input, OnChanges, Output } from '@angular/core';
+import { Component, EventEmitter, Input, OnChanges, OnDestroy, Output } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { MatIconModule } from '@angular/material/icon';
+import { Subscription, map } from 'rxjs';
 import { ReporteMensualDTO } from 'src/app/Models/DTOs/reporte-mensual-dto';
-import { COLOR_GENERO_PANTALLA, DatosCursos, DatosDona, donaGenero, donaVinculo, fraseDeMedida, tituloDeCursos, topCursos } from 'src/app/shared/graficas-mes.util';
+import { ReporteMensualService } from 'src/app/services/reporte-mensual.service';
+import {
+  COLOR_GENERO_PANTALLA, DatosCursos, DatosDona, cursoUnico, donaGenero, donaVinculo, frecuenciaAsistencia, fraseDeMedida, tituloDeCursos, topCursos,
+} from 'src/app/shared/graficas-mes.util';
 import { Medida, formatoNumero } from 'src/app/shared/reporte-mensual.util';
 
 let siguienteId = 0;
@@ -14,6 +18,12 @@ const GROSOR = 22;
 const CIRCUNFERENCIA = 2 * Math.PI * RADIO;
 
 interface Separador { x1: number; y1: number; x2: number; y2: number }
+
+interface EstadoFrecuencia {
+  estado: 'inactivo' | 'cargando' | 'listo' | 'error' | 'vacio';
+  dona: DatosDona | null;
+  separadores: Separador[];
+}
 
 /**
  * "Gráficas del mes": sección cerrada al entrar. Tres tarjetas (género, vínculo y cursos con más atenciones o inscritos) que cambian
@@ -27,7 +37,7 @@ interface Separador { x1: number; y1: number; x2: number; y2: number }
   templateUrl: './graficas-mes.component.html',
   styleUrls: ['./graficas-mes.component.css'],
 })
-export class GraficasMesComponent implements OnChanges {
+export class GraficasMesComponent implements OnChanges, OnDestroy {
   @Input() reporte: ReporteMensualDTO | null = null;
   @Input() agruparFuncionarios = false;
   /** Atenciones | Inscritos: lo guarda quien usa el componente (también decide qué cifra va al PDF). */
@@ -49,6 +59,14 @@ export class GraficasMesComponent implements OnChanges {
   @Input() verTabla = false;
   @Output() verTablaChange = new EventEmitter<boolean>();
 
+  /** Solo con un curso en el reporte: cuántas veces asistió cada inscrito. Se guardan cifras, nunca nombres. */
+  frecuencia: EstadoFrecuencia = { estado: 'inactivo', dona: null, separadores: [] };
+  cursoDelReporte: { categoria: string; curso: string } | null = null;
+  private peticionFrecuencia?: Subscription;
+  private claveFrecuencia = '';
+
+  constructor(private servicio: ReporteMensualService) {}
+
   genero: DatosDona = { total: 0, rebanadas: [], resumen: '' };
   vinculo: DatosDona = { total: 0, rebanadas: [], resumen: '' };
   cursos: DatosCursos = { barras: [], cursosConDatos: 0, nota: '', resumen: '' };
@@ -59,6 +77,11 @@ export class GraficasMesComponent implements OnChanges {
 
   ngOnChanges(): void {
     this.recalcular();
+    this.pedirFrecuenciaSiHaceFalta();
+  }
+
+  ngOnDestroy(): void {
+    this.peticionFrecuencia?.unsubscribe();
   }
 
   get idSeccion(): string {
@@ -92,6 +115,7 @@ export class GraficasMesComponent implements OnChanges {
   alternarSeccion(): void {
     this.abierta = !this.abierta;
     this.abiertaChange.emit(this.abierta);
+    this.pedirFrecuenciaSiHaceFalta();
   }
 
   elegirMedida(medida: Medida): void {
@@ -118,6 +142,44 @@ export class GraficasMesComponent implements OnChanges {
   /** Aria-label de una gráfica de barras: nombres completos, aunque en pantalla se corten con puntos suspensivos. */
   etiquetaCursos(): string {
     return `Barras de ${this.palabraMedida} por curso, de mayor a menor, divididas en hombres y mujeres. ${this.cursos.resumen}`;
+  }
+
+  /** Se pide solo con la sección abierta y un único curso, y no se repite con el mismo curso y mes. */
+  private pedirFrecuenciaSiHaceFalta(): void {
+    this.cursoDelReporte = cursoUnico(this.reporte);
+    if (!this.cursoDelReporte || !this.reporte) {
+      this.peticionFrecuencia?.unsubscribe();
+      this.claveFrecuencia = '';
+      this.frecuencia = { estado: 'inactivo', dona: null, separadores: [] };
+      return;
+    }
+    if (!this.abierta) return;
+    const clave = `${this.cursoDelReporte.categoria}|${this.cursoDelReporte.curso}|${this.reporte.anio}|${this.reporte.mes}`;
+    if (clave !== this.claveFrecuencia) this.cargarFrecuencia();
+  }
+
+  cargarFrecuencia(): void {
+    const curso = this.cursoDelReporte;
+    if (!curso || !this.reporte) return;
+    this.peticionFrecuencia?.unsubscribe();
+    this.claveFrecuencia = `${curso.categoria}|${curso.curso}|${this.reporte.anio}|${this.reporte.mes}`;
+    this.frecuencia = { estado: 'cargando', dona: null, separadores: [] };
+    // Sin grupo: el endpoint devuelve todos los grupos. Del listado solo se conserva el número de atenciones de cada persona.
+    this.peticionFrecuencia = this.servicio
+      .getInscritosCurso({ categoria: curso.categoria, curso: curso.curso, anio: this.reporte.anio, mes: this.reporte.mes })
+      .pipe(map(l => (Array.isArray(l?.personas) ? l.personas.map(p => Number(p.atenciones) || 0) : null)))
+      .subscribe({
+        next: atenciones => {
+          if (!atenciones) { this.fallarFrecuencia(); return; }
+          const dona = frecuenciaAsistencia(atenciones);
+          this.frecuencia = { estado: dona.total > 0 ? 'listo' : 'vacio', dona, separadores: this.separadores(dona) };
+        },
+        error: () => this.fallarFrecuencia(),
+      });
+  }
+
+  private fallarFrecuencia(): void {
+    this.frecuencia = { estado: 'error', dona: null, separadores: [] };
   }
 
   private recalcular(): void {

@@ -1,9 +1,11 @@
 import { COLOR_GENERO, COLOR_VINCULO, colorDeVinculo } from './reporte-mensual-colores';
 import { FilaReporteDTO, ReporteMensualDTO } from '../Models/DTOs/reporte-mensual-dto';
 import {
-  COLOR_GENERO_PANTALLA, COLOR_VINCULO_PANTALLA, MAXIMO_CURSOS, colorDeVinculoPantalla, donaGenero, donaVinculo, fraseDeMedida,
+  COLOR_GENERO_PANTALLA, COLOR_VINCULO_PANTALLA, GRUPOS_FRECUENCIA, MAXIMO_CURSOS, colorDeVinculoPantalla, cursoUnico, frecuenciaAsistencia, donaGenero, donaVinculo, fraseDeMedida,
   porcentajesQueSuman100, tituloDeCursos, topCursos, vinculosEsperados,
 } from './graficas-mes.util';
+
+const contieneNaranja = (valor: string): boolean => /ed7d31|--color-error|ec6c1f|orange|naranja/i.test(valor);
 
 /** Datos ficticios. */
 const fila = (curso: string, ah: number, am: number, ih = ah, im = am): FilaReporteDTO => ({
@@ -36,7 +38,6 @@ describe('graficas-mes.util', () => {
   });
 
   describe('colores', () => {
-    const contiene = (valor: string): boolean => /ed7d31|--color-error|ec6c1f|orange|naranja/i.test(valor);
 
     it('Hombres con el primario y Mujeres con el rojo claro del secundario, ambos tokens', () => {
       expect(COLOR_GENERO_PANTALLA).toEqual({ Hombres: 'var(--color-primario)', Mujeres: 'var(--color-secundario-light)' });
@@ -72,7 +73,7 @@ describe('graficas-mes.util', () => {
 
     it('ningún color de las gráficas es naranja ni usa el token de error', () => {
       const todos = [...Object.values(COLOR_GENERO_PANTALLA), ...Object.values(COLOR_VINCULO_PANTALLA), colorDeVinculoPantalla('Sin vínculo')];
-      expect(todos.filter(contiene)).toHaveSize(0);
+      expect(todos.filter(contieneNaranja)).toHaveSize(0);
       expect(todos.every(c => /^var\(--color-[a-z-]+\)$/.test(c))).toBeTrue();
     });
 
@@ -184,6 +185,43 @@ describe('graficas-mes.util', () => {
     it('el resumen accesible lleva el nombre completo de cada curso', () => {
       const largo = 'Curso con un nombre muy largo que se corta en pantalla';
       expect(topCursos(reporte([fila(largo, 3, 1)]), 'atenciones').resumen).toBe(`${largo}: 4 (hombres 3, mujeres 1)`);
+    });
+  });
+
+  describe('frecuenciaAsistencia', () => {
+    it('agrupa en No asistió, 1 vez, 2 a 3 veces y 4 o más veces, con los límites exactos', () => {
+      const d = frecuenciaAsistencia([0, 1, 2, 3, 4, 10]);
+      expect(d.rebanadas.map(r => [r.nombre, r.valor])).toEqual([['No asistió', 1], ['1 vez', 1], ['2 a 3 veces', 2], ['4 o más veces', 2]]);
+      expect(d.total).toBe(6);
+    });
+
+    it('los porcentajes suman 100 y los grupos vacíos aparecen con 0', () => {
+      const d = frecuenciaAsistencia([1, 1, 1]);
+      expect(d.rebanadas.reduce((a, r) => a + r.porcentaje, 0)).toBe(100);
+      expect(d.rebanadas.map(r => r.texto)).toEqual(['No asistió · 0 · 0 %', '1 vez · 3 · 100 %', '2 a 3 veces · 0 · 0 %', '4 o más veces · 0 · 0 %']);
+    });
+
+    it('sin inscritos el total es 0 y todo vale 0', () => {
+      const d = frecuenciaAsistencia([]);
+      expect(d.total).toBe(0);
+      expect(d.rebanadas.every(r => r.valor === 0 && r.porcentaje === 0)).toBeTrue();
+    });
+
+    it('sus colores no son de género, de vínculo ni el naranja de error', () => {
+      const propios = GRUPOS_FRECUENCIA.map(g => g.color);
+      const otros = [...Object.values(COLOR_GENERO_PANTALLA), ...Object.values(COLOR_VINCULO_PANTALLA)];
+      expect(propios.filter(c => otros.includes(c))).toHaveSize(0);
+      expect(propios.filter(contieneNaranja)).toHaveSize(0);
+      expect(new Set(propios).size).toBe(4);
+    });
+  });
+
+  describe('cursoUnico', () => {
+    it('devuelve el curso solo si el reporte tiene exactamente uno', () => {
+      expect(cursoUnico(reporte([fila('Curso uno', 1, 1)]))).toEqual({ categoria: 'Recreativo', curso: 'Curso uno' });
+      expect(cursoUnico(reporte([]))).toBeNull();
+      expect(cursoUnico(reporte([fila('Curso uno', 1, 1), fila('Curso dos', 1, 1)]))).toBeNull();
+      expect(cursoUnico(null)).toBeNull();
     });
   });
 });

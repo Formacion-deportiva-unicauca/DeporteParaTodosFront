@@ -177,3 +177,32 @@ export function topCursos(reporte: ReporteMensualDTO, medida: Medida, maximo = M
     : '';
   return { barras, cursosConDatos: con.length, nota, resumen: barras.map(b => b.etiqueta).join('; ') };
 }
+
+// ───────────────────────── Frecuencia de asistencia (un solo curso) ─────────────────────────
+
+/** Los cuatro grupos de la dona "¿Con qué frecuencia asisten?", en orden. Colores: ninguno es de género ni de vínculo. */
+export const GRUPOS_FRECUENCIA: { nombre: string; color: string }[] = [
+  { nombre: 'No asistió', color: 'var(--color-deshabilitado-texto)' },
+  { nombre: '1 vez', color: 'var(--color-pdi-4)' },
+  { nombre: '2 a 3 veces', color: 'var(--color-pdi-3)' },
+  { nombre: '4 o más veces', color: 'var(--color-pdi-5)' },
+];
+
+function grupoDeFrecuencia(atenciones: number): number {
+  return atenciones <= 0 ? 0 : atenciones === 1 ? 1 : atenciones <= 3 ? 2 : 3;
+}
+
+/** Agrupa a las personas por número de atenciones: solo recibe y devuelve cifras (ningún dato personal). El total es el de inscritos. */
+export function frecuenciaAsistencia(atenciones: number[]): DatosDona {
+  const cuentas = GRUPOS_FRECUENCIA.map(() => 0);
+  atenciones.forEach(a => { cuentas[grupoDeFrecuencia(a)]++; });
+  return construirDona(GRUPOS_FRECUENCIA.map((g, i) => ({ nombre: g.nombre, valor: cuentas[i], color: g.color })));
+}
+
+/** El curso del reporte cuando el reporte aplicado tiene exactamente uno; si no, null. La categoría sale del detalle (la que pide el endpoint). */
+export function cursoUnico(reporte: ReporteMensualDTO | null): { categoria: string; curso: string } | null {
+  if (!reporte || reporte.filas.length !== 1) return null;
+  const f = reporte.filas[0];
+  const deDetalle = (reporte.detallePorDeporte ?? []).flatMap(d => d.cursos).filter(c => c.curso === f.curso);
+  return { categoria: deDetalle.length === 1 ? deDetalle[0].categoria : f.modalidad, curso: f.curso };
+}

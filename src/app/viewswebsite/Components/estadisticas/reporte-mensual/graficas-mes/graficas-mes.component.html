@@ -1,3 +1,23 @@
+<ng-template #plantillaDona let-d="datos" let-sep="separadores" let-nombre="nombre" let-unidad="unidad">
+  <div class="dona-caja">
+    <div class="dona" role="img" [attr.aria-label]="'Dona de ' + (unidad || palabraMedida) + ' ' + nombre + '. Total ' + numero(d.total) + '. ' + d.resumen">
+      <svg viewBox="0 0 120 120" aria-hidden="true" focusable="false">
+        <circle class="pista" [attr.cx]="centro" [attr.cy]="centro" [attr.r]="radio" [attr.stroke-width]="grosor" />
+        <ng-container *ngFor="let r of d.rebanadas">
+          <circle *ngIf="r.fraccion > 0" class="rebanada" [attr.cx]="centro" [attr.cy]="centro" [attr.r]="radio" [attr.stroke-width]="grosor"
+                  [style.stroke]="r.color" [attr.stroke-dasharray]="dash(r.fraccion)" [attr.stroke-dashoffset]="desfase(r.inicio)"
+                  [attr.transform]="'rotate(-90 ' + centro + ' ' + centro + ')'" />
+        </ng-container>
+        <line *ngFor="let s of sep" class="separador" [attr.x1]="s.x1" [attr.y1]="s.y1" [attr.x2]="s.x2" [attr.y2]="s.y2" />
+      </svg>
+      <span class="centro" aria-hidden="true"><strong>{{ numero(d.total) }}</strong><span>{{ unidad || palabraMedida }}</span></span>
+    </div>
+    <ul class="leyenda">
+      <li *ngFor="let r of d.rebanadas"><span class="muestra" aria-hidden="true" [style.background]="r.color"></span>{{ r.texto }}</li>
+    </ul>
+  </div>
+</ng-template>
+
 <section class="graficas" aria-labelledby="titulo-graficas">
   <div class="cabecera">
     <h2 id="titulo-graficas" class="titulo">Gráficas del mes</h2>
@@ -33,46 +53,14 @@
       <article class="tarjeta" aria-labelledby="g-genero">
         <h3 id="g-genero" class="pregunta">¿Quién participa?</h3>
         <p class="apoyo">Hombres y mujeres, según el registro del perfil.</p>
-        <div class="dona-caja">
-          <div class="dona" role="img" [attr.aria-label]="'Dona de ' + palabraMedida + ' por género. Total ' + numero(genero.total) + '. ' + genero.resumen">
-            <svg viewBox="0 0 120 120" aria-hidden="true" focusable="false">
-              <circle class="pista" [attr.cx]="centro" [attr.cy]="centro" [attr.r]="radio" [attr.stroke-width]="grosor" />
-              <ng-container *ngFor="let r of genero.rebanadas">
-                <circle *ngIf="r.fraccion > 0" class="rebanada" [attr.cx]="centro" [attr.cy]="centro" [attr.r]="radio" [attr.stroke-width]="grosor"
-                        [style.stroke]="r.color" [attr.stroke-dasharray]="dash(r.fraccion)" [attr.stroke-dashoffset]="desfase(r.inicio)"
-                        [attr.transform]="'rotate(-90 ' + centro + ' ' + centro + ')'" />
-              </ng-container>
-              <line *ngFor="let s of separadoresGenero" class="separador" [attr.x1]="s.x1" [attr.y1]="s.y1" [attr.x2]="s.x2" [attr.y2]="s.y2" />
-            </svg>
-            <span class="centro" aria-hidden="true"><strong>{{ numero(genero.total) }}</strong><span>{{ palabraMedida }}</span></span>
-          </div>
-          <ul class="leyenda">
-            <li *ngFor="let r of genero.rebanadas"><span class="muestra" aria-hidden="true" [style.background]="r.color"></span>{{ r.texto }}</li>
-          </ul>
-        </div>
+        <ng-container *ngTemplateOutlet="plantillaDona; context: { datos: genero, separadores: separadoresGenero, nombre: 'por género' }"></ng-container>
         <p class="apoyo" *ngIf="sinGenero > 0">Sin dato de género: {{ numero(sinGenero) }} (no se grafican).</p>
       </article>
 
       <article class="tarjeta" aria-labelledby="g-vinculo">
         <h3 id="g-vinculo" class="pregunta">¿De qué vínculo son?</h3>
         <p class="apoyo">{{ apoyoVinculo }}</p>
-        <div class="dona-caja">
-          <div class="dona" role="img" [attr.aria-label]="'Dona de ' + palabraMedida + ' por vínculo. Total ' + numero(vinculo.total) + '. ' + vinculo.resumen">
-            <svg viewBox="0 0 120 120" aria-hidden="true" focusable="false">
-              <circle class="pista" [attr.cx]="centro" [attr.cy]="centro" [attr.r]="radio" [attr.stroke-width]="grosor" />
-              <ng-container *ngFor="let r of vinculo.rebanadas">
-                <circle *ngIf="r.fraccion > 0" class="rebanada" [attr.cx]="centro" [attr.cy]="centro" [attr.r]="radio" [attr.stroke-width]="grosor"
-                        [style.stroke]="r.color" [attr.stroke-dasharray]="dash(r.fraccion)" [attr.stroke-dashoffset]="desfase(r.inicio)"
-                        [attr.transform]="'rotate(-90 ' + centro + ' ' + centro + ')'" />
-              </ng-container>
-              <line *ngFor="let s of separadoresVinculo" class="separador" [attr.x1]="s.x1" [attr.y1]="s.y1" [attr.x2]="s.x2" [attr.y2]="s.y2" />
-            </svg>
-            <span class="centro" aria-hidden="true"><strong>{{ numero(vinculo.total) }}</strong><span>{{ palabraMedida }}</span></span>
-          </div>
-          <ul class="leyenda">
-            <li *ngFor="let r of vinculo.rebanadas"><span class="muestra" aria-hidden="true" [style.background]="r.color"></span>{{ r.texto }}</li>
-          </ul>
-        </div>
+        <ng-container *ngTemplateOutlet="plantillaDona; context: { datos: vinculo, separadores: separadoresVinculo, nombre: 'por vínculo' }"></ng-container>
       </article>
 
       <article class="tarjeta tarjeta-ancha" aria-labelledby="g-cursos">
@@ -95,6 +83,21 @@
           </div>
         </div>
         <p class="apoyo nota" *ngIf="cursos.nota">{{ cursos.nota }}</p>
+      </article>
+
+      <article class="tarjeta" aria-labelledby="g-frecuencia" *ngIf="cursoDelReporte">
+        <h3 id="g-frecuencia" class="pregunta">¿Con qué frecuencia asisten?</h3>
+        <p class="apoyo">Inscritos de «{{ cursoDelReporte.curso }}» según cuántas veces asistieron en el mes.</p>
+        <output class="estado" *ngIf="frecuencia.estado === 'cargando'" aria-busy="true">Cargando la frecuencia de asistencia…</output>
+        <div class="estado estado-error" *ngIf="frecuencia.estado === 'error'" role="alert">
+          <mat-icon aria-hidden="true" fontSet="material-icons-outlined">error_outline</mat-icon>
+          <p>No se pudo cargar la frecuencia de asistencia.</p>
+          <button type="button" class="btn-secundario" (click)="cargarFrecuencia()">Reintentar</button>
+        </div>
+        <p class="estado" *ngIf="frecuencia.estado === 'vacio'">Este curso no tiene inscritos en el mes.</p>
+        <ng-container *ngIf="frecuencia.estado === 'listo'">
+          <ng-container *ngTemplateOutlet="plantillaDona; context: { datos: frecuencia.dona, separadores: frecuencia.separadores, nombre: 'por frecuencia de asistencia', unidad: 'inscritos' }"></ng-container>
+        </ng-container>
       </article>
     </div>
 
@@ -127,6 +130,15 @@
           </tbody>
         </table>
         <p class="apoyo nota" *ngIf="cursos.nota">{{ cursos.nota }}</p>
+      </div>
+      <div class="contenedor-tabla" *ngIf="cursoDelReporte && frecuencia.estado === 'listo'">
+        <table class="tabla-reporte">
+          <caption>Inscritos por frecuencia de asistencia</caption>
+          <thead><tr><th scope="col">Asistencias en el mes</th><th scope="col" class="num">Inscritos</th><th scope="col" class="num">Porcentaje</th></tr></thead>
+          <tbody>
+            <tr *ngFor="let r of frecuencia.dona?.rebanadas"><th scope="row">{{ r.nombre }}</th><td class="num">{{ numero(r.valor) }}</td><td class="num">{{ r.porcentaje }} %</td></tr>
+          </tbody>
+        </table>
       </div>
     </div>
   </div>

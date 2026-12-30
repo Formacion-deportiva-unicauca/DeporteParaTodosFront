@@ -1,4 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Subject, of, throwError } from 'rxjs';
+import { ReporteMensualService } from 'src/app/services/reporte-mensual.service';
+import { ListadoInscritosDTO } from 'src/app/Models/DTOs/listado-inscritos-dto';
 import { GraficasMesComponent } from './graficas-mes.component';
 import { FilaReporteDTO, ReporteMensualDTO } from 'src/app/Models/DTOs/reporte-mensual-dto';
 
@@ -18,6 +21,13 @@ const reporte = (filas: FilaReporteDTO[] = [fila('Curso uno', 60, 40, 5, 7), fil
   calidad: null, detallePorDeporte: [], totalGeneral: null, ...extra,
 } as ReporteMensualDTO);
 
+/** Listado ficticio con las atenciones de cada persona (los nombres son inventados). */
+const listado = (atenciones: number[]): ListadoInscritosDTO => ({
+  curso: { categoria: 'Recreativo', curso: 'Curso uno', deporte: 'Deporte ficticio', publico: null }, grupos: [],
+  resumen: { inscritos: atenciones.length, atenciones: atenciones.reduce((a, n) => a + n, 0), hombres: 0, mujeres: 0 },
+  personas: atenciones.map((a, i) => ({ nombreCompleto: `Estudiante Ficticio ${i + 1}`, vinculo: 'Estudiante', programa: null, grupo: null, atenciones: a })),
+});
+
 describe('GraficasMesComponent', () => {
   let fixture: ComponentFixture<GraficasMesComponent>;
   let el: HTMLElement;
@@ -35,7 +45,12 @@ describe('GraficasMesComponent', () => {
   };
   const abrir = (): void => { boton().click(); detectar(); };
 
+  let servicio: jasmine.SpyObj<ReporteMensualService>;
+
   beforeEach(() => {
+    servicio = jasmine.createSpyObj('ReporteMensualService', ['getInscritosCurso']);
+    servicio.getInscritosCurso.and.returnValue(of(listado([])));
+    TestBed.configureTestingModule({ providers: [{ provide: ReporteMensualService, useValue: servicio }] });
     fixture = TestBed.createComponent(GraficasMesComponent);
     componente = fixture.componentInstance;
     el = fixture.nativeElement;
@@ -225,6 +240,154 @@ describe('GraficasMesComponent', () => {
       enlace().click();
       detectar();
       expect(qa('.tarjeta')).toHaveSize(3);
+    });
+  });
+
+  describe('¿Con qué frecuencia asisten? (solo con un curso)', () => {
+    const unCurso = (): ReporteMensualDTO => reporte([fila('Curso uno', 60, 40, 5, 7)]);
+    const tarjetaFrecuencia = (): HTMLElement | null => q('article[aria-labelledby=g-frecuencia]');
+
+    it('con dos o más cursos no aparece ni se pide nada; la gráfica de cursos se mantiene', () => {
+      cambiar(reporte());
+      abrir();
+      expect(tarjetaFrecuencia()).toBeNull();
+      expect(servicio.getInscritosCurso).not.toHaveBeenCalled();
+      expect(qa('.tarjeta')).toHaveSize(3);
+    });
+
+    it('con un solo curso la gráfica de cursos sigue y se suma la tarjeta de frecuencia', () => {
+      servicio.getInscritosCurso.and.returnValue(of(listado([0, 0, 1, 2, 3, 4, 7, 1, 5, 2])));
+      cambiar(unCurso());
+      abrir();
+      expect(q('#g-cursos')).not.toBeNull();
+      expect(qa('.barras .fila-barra')).toHaveSize(1);
+      expect(tarjetaFrecuencia()!.textContent).toContain('¿Con qué frecuencia asisten?');
+      expect(qa('.tarjeta')).toHaveSize(4);
+    });
+
+    it('no pide nada mientras la sección está cerrada, y lo pide una vez al abrirla, sin grupo', () => {
+      cambiar(unCurso());
+      expect(servicio.getInscritosCurso).not.toHaveBeenCalled();
+      abrir();
+      expect(servicio.getInscritosCurso).toHaveBeenCalledTimes(1);
+      expect(servicio.getInscritosCurso).toHaveBeenCalledWith({ categoria: 'Recreativo', curso: 'Curso uno', anio: 2026, mes: 10 });
+      abrir();
+      abrir();
+      expect(servicio.getInscritosCurso).toHaveBeenCalledTimes(1);
+    });
+
+    it('vuelve a pedir si cambia el curso o el mes, no si cambia otra cosa', () => {
+      cambiar(unCurso());
+      abrir();
+      cambiar(unCurso());
+      expect(servicio.getInscritosCurso).toHaveBeenCalledTimes(1);
+      cambiar({ ...unCurso(), mes: 11 });
+      expect(servicio.getInscritosCurso).toHaveBeenCalledTimes(2);
+      cambiar(reporte([fila('Otro curso', 3, 2)]));
+      expect(servicio.getInscritosCurso).toHaveBeenCalledTimes(3);
+      expect(servicio.getInscritosCurso.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({ curso: 'Otro curso' }));
+    });
+
+    it('agrupa por número de atenciones con cifra y porcentaje que suman 100, y el total de inscritos al centro', () => {
+      servicio.getInscritosCurso.and.returnValue(of(listado([0, 0, 0, 1, 1, 2, 3, 4, 9, 6])));
+      cambiar(unCurso());
+      abrir();
+      expect(qa('article[aria-labelledby=g-frecuencia] .leyenda li').map(l => l.textContent!.trim())).toEqual([
+        'No asistió · 3 · 30 %', '1 vez · 2 · 20 %', '2 a 3 veces · 2 · 20 %', '4 o más veces · 3 · 30 %',
+      ]);
+      expect(q('article[aria-labelledby=g-frecuencia] .centro strong').textContent).toContain('10');
+      expect(q('article[aria-labelledby=g-frecuencia] .centro').textContent).toContain('inscritos');
+      expect(q('article[aria-labelledby=g-frecuencia] .dona').getAttribute('aria-label')).toContain('Total 10');
+    });
+
+    it('los porcentajes suman 100 aunque no den exactos', () => {
+      servicio.getInscritosCurso.and.returnValue(of(listado([0, 1, 2])));
+      cambiar(unCurso());
+      abrir();
+      const pct = qa('article[aria-labelledby=g-frecuencia] .leyenda li').map(l => Number(/(\d+) %/.exec(l.textContent!)![1]));
+      expect(pct.reduce((a, n) => a + n, 0)).toBe(100);
+    });
+
+    it('solo muestra cifras: ningún nombre de las personas llega a la pantalla ni se guarda', () => {
+      servicio.getInscritosCurso.and.returnValue(of(listado([0, 1, 2, 4])));
+      cambiar(unCurso());
+      abrir();
+      expect(el.textContent).not.toContain('Estudiante Ficticio');
+      expect(JSON.stringify(componente.frecuencia)).not.toContain('Ficticio');
+    });
+
+    it('usa colores propios: ninguno de género ni naranja', () => {
+      servicio.getInscritosCurso.and.returnValue(of(listado([0, 1, 2, 4])));
+      cambiar(unCurso());
+      abrir();
+      const colores = qa('article[aria-labelledby=g-frecuencia] .muestra').map(m => m.style.background);
+      expect(colores).toHaveSize(4);
+      expect(colores.filter(c => /--color-primario\)|--color-secundario/.test(c))).toHaveSize(0);
+      expect(colores.join()).not.toMatch(/error|ed7d31/i);
+    });
+
+    it('estado de carga mientras llega la respuesta', () => {
+      servicio.getInscritosCurso.and.returnValue(new Subject<ListadoInscritosDTO>());
+      cambiar(unCurso());
+      abrir();
+      expect(tarjetaFrecuencia()!.textContent).toContain('Cargando la frecuencia de asistencia');
+      expect(q('article[aria-labelledby=g-frecuencia] .dona')).toBeNull();
+    });
+
+    it('estado de error con "Reintentar", que vuelve a pedir', () => {
+      servicio.getInscritosCurso.and.returnValue(throwError(() => new Error('falla')));
+      cambiar(unCurso());
+      abrir();
+      expect(q('article[aria-labelledby=g-frecuencia] [role=alert]').textContent).toContain('No se pudo cargar la frecuencia de asistencia');
+      servicio.getInscritosCurso.and.returnValue(of(listado([1, 2])));
+      (q('article[aria-labelledby=g-frecuencia] .btn-secundario') as HTMLButtonElement).click();
+      detectar();
+      expect(q('article[aria-labelledby=g-frecuencia] .dona')).not.toBeNull();
+      expect(servicio.getInscritosCurso).toHaveBeenCalledTimes(2);
+    });
+
+    it('una respuesta sin la lista de personas cuenta como error', () => {
+      servicio.getInscritosCurso.and.returnValue(of({} as ListadoInscritosDTO));
+      cambiar(unCurso());
+      abrir();
+      expect(q('article[aria-labelledby=g-frecuencia] [role=alert]')).not.toBeNull();
+    });
+
+    it('estado vacío: curso sin inscritos', () => {
+      servicio.getInscritosCurso.and.returnValue(of(listado([])));
+      cambiar(unCurso());
+      abrir();
+      expect(tarjetaFrecuencia()!.textContent).toContain('Este curso no tiene inscritos en el mes.');
+      expect(q('article[aria-labelledby=g-frecuencia] .dona')).toBeNull();
+    });
+
+    it('un solo grupo con todos en "No asistió" dibuja la dona completa sin separadores', () => {
+      servicio.getInscritosCurso.and.returnValue(of(listado([0, 0, 0])));
+      cambiar(unCurso());
+      abrir();
+      expect(qa('article[aria-labelledby=g-frecuencia] .rebanada')).toHaveSize(1);
+      expect(qa('article[aria-labelledby=g-frecuencia] .separador')).toHaveSize(0);
+      expect(qa('article[aria-labelledby=g-frecuencia] .leyenda li')[0].textContent).toContain('No asistió · 3 · 100 %');
+    });
+
+    it('en "Ver como tabla" aparece también la tabla de frecuencia', () => {
+      servicio.getInscritosCurso.and.returnValue(of(listado([0, 1, 2, 4])));
+      cambiar(unCurso());
+      abrir();
+      (q('.selector-vista .enlace') as HTMLButtonElement).click();
+      detectar();
+      const tablas = qa('table.tabla-reporte');
+      expect(tablas).toHaveSize(4);
+      expect(tablas[3].textContent).toContain('4 o más veces');
+    });
+
+    it('cada vez que el reporte deja de tener un solo curso, la tarjeta desaparece', () => {
+      servicio.getInscritosCurso.and.returnValue(of(listado([0, 1])));
+      cambiar(unCurso());
+      abrir();
+      expect(tarjetaFrecuencia()).not.toBeNull();
+      cambiar(reporte());
+      expect(tarjetaFrecuencia()).toBeNull();
     });
   });
 
